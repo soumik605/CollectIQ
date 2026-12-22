@@ -8,7 +8,7 @@ request detail view, and version grouping with a temporary archive. Search, chat
 execution are not built yet; Milestone 3 (RAG indexing) is next. See the full plan in
 [docs/project-plan.pdf](docs/project-plan.pdf).
 
-**New to the project?** Start with the beginner guides in [docs/README.md](docs/README.md): plain-language
+**New to the project?** Start with the beginner guides in [GUIDES.md](GUIDES.md): plain-language
 requirements, setup on Windows and macOS, the folder structure, how a request travels, the database
 and the Python models.
 
@@ -88,7 +88,7 @@ frontend/src/app/
 runner/
   src/              config, logger, app, server, routes/, services/
   test/
-docs/               project plan and beginner guides
+docs/               project plan
 scripts/dev.sh      starts all services for development
 ```
 

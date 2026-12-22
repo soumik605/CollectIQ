@@ -75,13 +75,13 @@ Most models here are frozen, so data cannot be changed by accident halfway throu
 Full column details, constraints and examples are in [The database](05-database.md). Here is the
 Python side.
 
-### `Base` — [db/base.py](../backend/app/db/base.py)
+### `Base` — [db/base.py](backend/app/db/base.py)
 
 The parent class of every table class. It carries `metadata` with the **naming convention** for
 constraints (`pk_users`, `fk_collections_user_id_users`…). Alembic reads `Base.metadata` to know
 which tables should exist.
 
-### `TimestampMixin` — [db/base.py](../backend/app/db/base.py)
+### `TimestampMixin` — [db/base.py](backend/app/db/base.py)
 
 A **mixin** is a small class whose fields are added to any class that inherits from it.
 
@@ -92,7 +92,7 @@ A **mixin** is a small class whose fields are added to any class that inherits f
 
 Used by: `User`, `Collection`, `CollectionItem`.
 
-### `User` — [models/user.py](../backend/app/models/user.py) → table `users`
+### `User` — [models/user.py](backend/app/models/user.py) → table `users`
 
 | Field | Type | Notes |
 | --- | --- | --- |
@@ -103,11 +103,11 @@ Used by: `User`, `Collection`, `CollectionItem`.
 
 Used by: `get_current_user` (every request), `UserRepository`, the `/users/me` route.
 
-### `ImportSource` (enum) — [models/collection.py](../backend/app/models/collection.py)
+### `ImportSource` (enum) — [models/collection.py](backend/app/models/collection.py)
 
 `FILE = "file"`, `PASTE = "paste"`: how a collection arrived.
 
-### `Collection` — [models/collection.py](../backend/app/models/collection.py) → table `collections`
+### `Collection` — [models/collection.py](backend/app/models/collection.py) → table `collections`
 
 | Field | Type | Notes |
 | --- | --- | --- |
@@ -124,7 +124,7 @@ Used by: `get_current_user` (every request), `UserRepository`, the `/users/me` r
 
 Used by: the import service (creates it), `CollectionRepository`, `collection_service`.
 
-### `CollectionItem` — [models/collection_item.py](../backend/app/models/collection_item.py) → table `collection_items`
+### `CollectionItem` — [models/collection_item.py](backend/app/models/collection_item.py) → table `collection_items`
 
 | Field | Type | Notes |
 | --- | --- | --- |
@@ -155,7 +155,7 @@ Used by: `CollectionRepository`, `collection_service` (detail, archive, versions
 
 ---
 
-## 4. Postman models (Pydantic) — [app/postman/models.py](../backend/app/postman/models.py)
+## 4. Postman models (Pydantic) — [app/postman/models.py](backend/app/postman/models.py)
 
 These describe a **parsed** Postman collection in one clean shape. Postman allows many shapes for
 the same thing (a URL can be a string or an object, a description can be a string or an object…);
@@ -208,11 +208,11 @@ Used by: `parse_collection` (creates them), the import service, `describe_reques
 | `ScopedVariable` | all of `Variable` + `scope: Scope`, `overridden: bool` | A variable with its place; `overridden` is true when a nearer folder or the request defines the same key |
 | `RequestView` | `name`, `description`, `method`, `url`, `headers`, `body`, `auth: ResolvedAuth`, `scripts: list[ScopedScript]`, `examples`, `variables: list[ScopedVariable]` | Everything about one request, **including what it inherits**. Scripts are in the order Postman runs them; variables are outermost first |
 
-Made by `describe_request()` in [request_view.py](../backend/app/postman/request_view.py).
+Made by `describe_request()` in [request_view.py](backend/app/postman/request_view.py).
 
 ---
 
-## 5. Version detection (dataclasses) — [app/postman/versions.py](../backend/app/postman/versions.py)
+## 5. Version detection (dataclasses) — [app/postman/versions.py](backend/app/postman/versions.py)
 
 | Class | Fields | What it is |
 | --- | --- | --- |
@@ -231,7 +231,7 @@ not the API version.
 
 Small value bundles passed between layers inside the backend. Never sent to the frontend directly.
 
-### In [collection_repository.py](../backend/app/repositories/collection_repository.py)
+### In [collection_repository.py](backend/app/repositories/collection_repository.py)
 
 | Class | Fields | Used for |
 | --- | --- | --- |
@@ -243,9 +243,9 @@ Small value bundles passed between layers inside the backend. Never sent to the 
 
 | Class | File | Fields | Used for |
 | --- | --- | --- | --- |
-| `ImportedCollection` | [collection_import_service.py](../backend/app/services/collection_import_service.py) | `collection`, `request_count`, `folder_count`, `warnings` | The result of an import, turned into `CollectionImportResponse` |
+| `ImportedCollection` | [collection_import_service.py](backend/app/services/collection_import_service.py) | `collection`, `request_count`, `folder_count`, `warnings` | The result of an import, turned into `CollectionImportResponse` |
 | `_PreparedImport` | same | `document`, `parsed`, `collection_id`, `items` | Everything prepared in the worker thread before saving. The `_` means "private to this file" |
-| `RequestDetail` | [collection_service.py](../backend/app/services/collection_service.py) | `item: CollectionItem`, `folders: list[CollectionItem]`, `view: RequestView` | One request with its folders and view. Not the same class as the API schema of the same name |
+| `RequestDetail` | [collection_service.py](backend/app/services/collection_service.py) | `item: CollectionItem`, `folders: list[CollectionItem]`, `view: RequestView` | One request with its folders and view. Not the same class as the API schema of the same name |
 | `ArchivedRequest` | same | `row` (id, name, method, path, version, archived_at), `folders: list[str]` | One archived request with its folder path |
 
 ---
@@ -256,7 +256,7 @@ These are the exact shapes of the JSON the API accepts and returns. Each one has
 TypeScript interface in the frontend (in `core/*/…models.ts`). You can see all of them, with
 examples, at <http://localhost:8000/api/v1/docs> while the backend runs.
 
-### [schemas/collection.py](../backend/app/schemas/collection.py)
+### [schemas/collection.py](backend/app/schemas/collection.py)
 
 | Schema | Direction | Fields | Endpoint |
 | --- | --- | --- | --- |
@@ -276,7 +276,7 @@ Several schemas have a `from_model(...)`, `from_import(...)`, `from_archived(...
 `from_item(...)` class method. These build the schema from a database object, so the route
 handlers stay short.
 
-### [schemas/health.py](../backend/app/schemas/health.py)
+### [schemas/health.py](backend/app/schemas/health.py)
 
 | Schema | Fields | Endpoint |
 | --- | --- | --- |
@@ -285,13 +285,13 @@ handlers stay short.
 | `ReadinessChecks` | `database: DependencyCheck`, `runner: DependencyCheck` | part of readiness |
 | `ReadinessResponse` | `status: "ready" \| "not_ready"`, `checks` | `GET /health/ready` (HTTP 503 when the database is down) |
 
-### [schemas/user.py](../backend/app/schemas/user.py)
+### [schemas/user.py](backend/app/schemas/user.py)
 
 | Schema | Fields | Endpoint |
 | --- | --- | --- |
 | `UserRead` | `id`, `email`, `display_name` | `GET /users/me` |
 
-### [schemas/error.py](../backend/app/schemas/error.py)
+### [schemas/error.py](backend/app/schemas/error.py)
 
 | Schema | Fields | Used for |
 | --- | --- | --- |
@@ -300,7 +300,7 @@ handlers stay short.
 
 ---
 
-## 8. Settings (Pydantic Settings) — [app/core/config.py](../backend/app/core/config.py)
+## 8. Settings (Pydantic Settings) — [app/core/config.py](backend/app/core/config.py)
 
 `Settings` reads values from environment variables and the `.env` file. Each field name matches a
 variable in upper case (`database_url` ← `DATABASE_URL`). If a value is missing or has the wrong

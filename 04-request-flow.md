@@ -53,13 +53,13 @@ We follow three journeys:
 
 ### Step 1: the user clicks a request
 
-In the collection page ([collection-page.html](../frontend/src/app/features/collections/collection-page.html))
+In the collection page ([collection-page.html](frontend/src/app/features/collections/collection-page.html))
 each request row in the tree is a link to `/collections/<collectionId>/requests/<requestId>`.
 Clicking it changes the browser URL. No page reload happens; the Angular router handles it.
 
 ### Step 2: the router picks the component
 
-[app.routes.ts](../frontend/src/app/app.routes.ts) has this nested route:
+[app.routes.ts](frontend/src/app/app.routes.ts) has this nested route:
 
 ```
 Shell                                         (layout: header + sidebar)
@@ -67,7 +67,7 @@ Shell                                         (layout: header + sidebar)
     └── requests/:requestId    → RequestDetailPage  (detail on the right)
 ```
 
-[app.config.ts](../frontend/src/app/app.config.ts) turns on two router features:
+[app.config.ts](frontend/src/app/app.config.ts) turns on two router features:
 
 - `withComponentInputBinding()`: route parameters are passed straight into component inputs. So
   `RequestDetailPage` simply declares:
@@ -85,7 +85,7 @@ app loads faster.
 
 ### Step 3: the component asks for data
 
-In [request-detail-page.ts](../frontend/src/app/features/request-detail/request-detail-page.ts):
+In [request-detail-page.ts](frontend/src/app/features/request-detail/request-detail-page.ts):
 
 ```ts
 protected readonly request = rxResource({
@@ -104,7 +104,7 @@ Until an answer or an error arrives, the template's `@else` branch shows `app-lo
 
 ### Step 4: the service sends the HTTP request
 
-[collections.service.ts](../frontend/src/app/core/collections/collections.service.ts):
+[collections.service.ts](frontend/src/app/core/collections/collections.service.ts):
 
 ```ts
 getRequest(collectionId: string, requestId: string): Observable<RequestDetail> {
@@ -114,7 +114,7 @@ getRequest(collectionId: string, requestId: string): Observable<RequestDetail> {
 
 `requestUrl` builds `${API_BASE_URL}/collections/{cid}/requests/{rid}`. In development
 `API_BASE_URL` is `http://localhost:8000/api/v1` (from
-[environment.development.ts](../frontend/src/environments/environment.development.ts)). The IDs
+[environment.development.ts](frontend/src/environments/environment.development.ts)). The IDs
 are passed through `encodeURIComponent` so odd characters cannot break the URL.
 
 The browser now sends:
@@ -129,7 +129,7 @@ this as a **cross-origin** request and applies CORS rules.
 
 ### Step 5: CORS middleware (backend)
 
-The backend app is built in [main.py](../backend/app/main.py). Middleware wraps the app like layers
+The backend app is built in [main.py](backend/app/main.py). Middleware wraps the app like layers
 of an onion; the one added **last** is the **outermost**:
 
 ```
@@ -146,13 +146,13 @@ the browser lets Angular read it. It also exposes the `X-Request-ID` header to J
 
 ### Step 6: request ID and timing
 
-[middleware.py](../backend/app/core/middleware.py) → `RequestContextMiddleware.dispatch`:
+[middleware.py](backend/app/core/middleware.py) → `RequestContextMiddleware.dispatch`:
 
 1. Reads an `X-Request-ID` header if the caller sent a valid one (letters, digits, `.`, `_`, `-`,
    up to 64 characters), otherwise creates a new random ID
-   ([request_id.py](../backend/app/core/request_id.py)).
+   ([request_id.py](backend/app/core/request_id.py)).
 2. Stores it in a **context variable**, so every log line written while handling this request
-   automatically includes `request_id` ([logging.py](../backend/app/core/logging.py)).
+   automatically includes `request_id` ([logging.py](backend/app/core/logging.py)).
 3. Starts a timer.
 4. Calls the next layer, inside a `try`. If any unexpected crash happens deeper down, it is logged
    with its full stack trace and the user gets a safe, generic 500 error with no internal details.
@@ -164,8 +164,8 @@ it. A `GET` has no body, so it passes straight through. (This matters for import
 
 ### Step 8: routing
 
-[router.py](../backend/app/api/v1/router.py) mounts the collections router under `/api/v1`, and
-[routes/collections.py](../backend/app/api/v1/routes/collections.py) declares:
+[router.py](backend/app/api/v1/router.py) mounts the collections router under `/api/v1`, and
+[routes/collections.py](backend/app/api/v1/routes/collections.py) declares:
 
 ```python
 @router.get("/{collection_id}/requests/{request_id}")
@@ -182,7 +182,7 @@ Before the function runs, FastAPI reads its **parameter types** and does work fo
 
 - `collection_id: uuid.UUID`: it checks the text in the URL is a valid UUID. If not, it answers
   **422** automatically and the function never runs.
-- `session: DbSession`: it calls `get_db_session` in [deps.py](../backend/app/api/deps.py), which
+- `session: DbSession`: it calls `get_db_session` in [deps.py](backend/app/api/deps.py), which
   opens a database session from the connection pool. The session is closed automatically when the
   request ends (it is a generator with `yield`).
 - `user: CurrentUser`: it calls `get_current_user`, which calls `user_service.get_default_user`,
@@ -203,7 +203,7 @@ Before the function runs, FastAPI reads its **parameter types** and does work fo
 
 ### Step 10: the service does the real work
 
-[collection_service.py](../backend/app/services/collection_service.py):
+[collection_service.py](backend/app/services/collection_service.py):
 
 ```python
 async def get_request(session, owner, collection_id, request_id) -> RequestDetail:
@@ -218,7 +218,7 @@ async def get_request(session, owner, collection_id, request_id) -> RequestDetai
 ```
 
 **10a. `get_collection` → `CollectionRepository.get_for_user`**
-([collection_repository.py](../backend/app/repositories/collection_repository.py)) loads the
+([collection_repository.py](backend/app/repositories/collection_repository.py)) loads the
 collection **only if it belongs to this user**, together with its request, folder and archived
 counts:
 
@@ -239,7 +239,7 @@ because `raw` is "deferred" (not loaded unless asked for) to keep list queries s
 **recursive** SQL query (a `WITH RECURSIVE` CTE): start at the request's parent, then repeatedly
 join to that row's parent until there is none. One query, however deep the folders are.
 
-**10d. `describe_request`** ([request_view.py](../backend/app/postman/request_view.py)) is plain
+**10d. `describe_request`** ([request_view.py](backend/app/postman/request_view.py)) is plain
 Python with no database. From the stored JSON of the collection, the folders and the request it
 works out:
 
@@ -257,7 +257,7 @@ Columns like `method` and `path` are copies kept only for fast filtering.
 ### Step 11: building the response
 
 Back in the route, `_detail(found)` creates the Pydantic schema `RequestDetail`
-([schemas/collection.py](../backend/app/schemas/collection.py)): everything from the view, plus the
+([schemas/collection.py](backend/app/schemas/collection.py)): everything from the view, plus the
 IDs, the folder names, the version information and `archived_at`. FastAPI turns it into JSON:
 
 ```json
@@ -335,7 +335,7 @@ Say the user opens a link to a request that was deleted.
 Key points:
 
 - **Services raise, they never build error JSON.** Every expected error is an `AppError` subclass in
-  [errors.py](../backend/app/core/errors.py), each with its HTTP status and code:
+  [errors.py](backend/app/core/errors.py), each with its HTTP status and code:
 
   | Error class | Status | `code` |
   | --- | --- | --- |
@@ -350,7 +350,7 @@ Key points:
   | (unexpected crash) | 500 | `internal_error` |
 
 - **One error shape everywhere**, so the frontend needs only one function:
-  [api-error.ts](../frontend/src/app/core/api/api-error.ts) → `toApiError()`. It also handles the
+  [api-error.ts](frontend/src/app/core/api/api-error.ts) → `toApiError()`. It also handles the
   backend being down (`status 0` → "Cannot reach the backend. Check that it is running.").
 - **The request ID connects the user to the logs.** If a user reports "Request ID b7d0…", a
   developer can search the logs for `"request_id": "b7d0…"` and see exactly what happened.
@@ -365,7 +365,7 @@ The user picks a `.json` file on the Import page and clicks **Import**.
 
 ### Frontend
 
-[import-page.ts](../frontend/src/app/features/import/import-page.ts) → `submit()` calls
+[import-page.ts](frontend/src/app/features/import/import-page.ts) → `submit()` calls
 `CollectionsService.importFile(file)`, which wraps the file in `FormData` and sends:
 
 ```
@@ -440,7 +440,7 @@ This is not a valid Postman Collection v2.1.
 
 The status page calls `GET /api/v1/health/ready`. The backend checks the database and the runner
 **at the same time**. To reach the runner it uses the client in
-[clients/runner.py](../backend/app/clients/runner.py), which **forwards the same `X-Request-ID`**:
+[clients/runner.py](backend/app/clients/runner.py), which **forwards the same `X-Request-ID`**:
 
 ```
 Angular ──► backend /health/ready ──► SELECT 1 (database)

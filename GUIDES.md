@@ -17,7 +17,7 @@ No question is too basic. Read them in this order:
 | 5 | [Database](05-database.md) | see every table, column and relationship |
 | 6 | [Python models](06-python-models.md) | see every Python class that holds data, and which layer uses it |
 
-The full product plan, milestone by milestone, is in [project-plan.pdf](project-plan.pdf).
+The full product plan, milestone by milestone, is in [docs/project-plan.pdf](docs/project-plan.pdf).
 
 ## Words used in these guides
 

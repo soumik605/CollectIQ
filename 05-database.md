@@ -5,9 +5,9 @@ how the tables are linked, and the safety rules the database itself enforces.
 
 The tables are defined twice, on purpose:
 
-- as **Python classes** in [backend/app/models/](../backend/app/models/) (SQLAlchemy models, used by
+- as **Python classes** in [backend/app/models/](backend/app/models/) (SQLAlchemy models, used by
   the code), and
-- as **migrations** in [backend/alembic/versions/](../backend/alembic/versions/) (the steps that
+- as **migrations** in [backend/alembic/versions/](backend/alembic/versions/) (the steps that
   create and change the real tables).
 
 `alembic check` (run by the tests) confirms the two always match.
@@ -106,13 +106,13 @@ request** when it is imported. That makes these things simple and fast:
 - Later milestones can edit, archive, index or run a single request on its own.
 
 The original document can still be rebuilt at any time from the rows (`assemble_collection` in
-[parser.py](../backend/app/postman/parser.py)).
+[parser.py](backend/app/postman/parser.py)).
 
 ---
 
 ## 3. Table `users`
 
-Defined in [models/user.py](../backend/app/models/user.py), created by the first migration
+Defined in [models/user.py](backend/app/models/user.py), created by the first migration
 (`…_create_users_table_and_seed_default_user.py`).
 
 | Column | Type | Required | What it holds |
@@ -127,14 +127,14 @@ Constraints and indexes: `pk_users` (primary key), `uq_users_email` (unique emai
 
 **The default user.** The migration inserts one user: `default@collectiq.local`, named
 "Default User". CollectIQ has no login yet, so every request runs as this user
-(`get_current_user` in [deps.py](../backend/app/api/deps.py)). Because every collection already
+(`get_current_user` in [deps.py](backend/app/api/deps.py)). Because every collection already
 has a `user_id`, adding real logins later will not need any data changes.
 
 ---
 
 ## 4. Table `collections`
 
-Defined in [models/collection.py](../backend/app/models/collection.py). One row per imported
+Defined in [models/collection.py](backend/app/models/collection.py). One row per imported
 collection.
 
 | Column | Type | Required | What it holds |
@@ -189,7 +189,7 @@ lists such as "all my collections" fast.
 
 ## 5. Table `collection_items`
 
-Defined in [models/collection_item.py](../backend/app/models/collection_item.py). One row for
+Defined in [models/collection_item.py](backend/app/models/collection_item.py). One row for
 **every folder and every request** in every collection.
 
 ### Identity and tree
@@ -222,7 +222,7 @@ with the parser. They are never edited on their own.
 ### Versions (requests only)
 
 How a request's API version (`v1`, `v2`…) is stored. Detection lives in
-[versions.py](../backend/app/postman/versions.py).
+[versions.py](backend/app/postman/versions.py).
 
 | Column | Type | Required | What it holds |
 | --- | --- | --- | --- |
@@ -293,7 +293,7 @@ then run `alembic upgrade head`.
 
 ## 7. Naming rules for constraints
 
-[db/base.py](../backend/app/db/base.py) gives every constraint a predictable name, so migrations are
+[db/base.py](backend/app/db/base.py) gives every constraint a predictable name, so migrations are
 readable and stable:
 
 | Kind | Pattern | Example |
