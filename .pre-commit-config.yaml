@@ -1,0 +1,35 @@
+# Install once with `make install` (or `uvx pre-commit@4.7.0 install`).
+# Each project's checks run only when files in that project change. They call the same
+# `make` targets as CI and developers, so the tool versions come from the project lockfiles.
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      - id: trailing-whitespace
+      - id: end-of-file-fixer
+      - id: check-yaml
+      - id: check-merge-conflict
+      - id: check-added-large-files
+        args: [--maxkb=1024]
+      - id: detect-private-key
+
+  - repo: local
+    hooks:
+      - id: backend-lint
+        name: backend lint (ruff, mypy)
+        entry: make lint-backend
+        language: system
+        files: ^backend/
+        pass_filenames: false
+      - id: runner-lint
+        name: runner lint (eslint, prettier, tsc)
+        entry: make lint-runner
+        language: system
+        files: ^runner/
+        pass_filenames: false
+      - id: frontend-lint
+        name: frontend lint (eslint, prettier, tsc)
+        entry: make lint-frontend
+        language: system
+        files: ^frontend/
+        pass_filenames: false
