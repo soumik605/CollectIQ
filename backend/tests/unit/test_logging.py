@@ -1,5 +1,6 @@
 import json
 import logging
+import uuid
 
 import pytest
 import structlog
@@ -48,3 +49,13 @@ def test_standard_library_logs_are_json_too(capsys: pytest.CaptureFixture[str]) 
     line = json.loads(capsys.readouterr().out.strip().splitlines()[-1])
     assert line["event"] == "server started"
     assert line["logger"] == "uvicorn.error"
+
+
+def test_ids_are_logged_as_plain_strings(capsys: pytest.CaptureFixture[str]) -> None:
+    configure_logging("INFO")
+    item_id = uuid.UUID("12345678-1234-5678-1234-567812345678")
+
+    structlog.get_logger("test").info("something_happened", item_id=item_id)
+
+    line = json.loads(capsys.readouterr().out.strip().splitlines()[-1])
+    assert line["item_id"] == "12345678-1234-5678-1234-567812345678"

@@ -82,7 +82,8 @@ def configure_logging(level: str) -> None:
             structlog.stdlib.ProcessorFormatter.remove_processors_meta,
             structlog.processors.format_exc_info,
             redact_secrets,
-            structlog.processors.JSONRenderer(),
+            # str() writes UUIDs and datetimes as plain strings rather than their repr.
+            structlog.processors.JSONRenderer(default=str),
         ],
     )
 
