@@ -1,0 +1,148 @@
+{
+  "info": {
+    "_postman_id": "0c9f7a52-1d3e-4b8a-9f61-2e7d5c4b3a10",
+    "name": "Shop API",
+    "description": { "content": "Orders, products and admin tools.", "type": "text/markdown" },
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [{ "key": "token", "value": "{{accessToken}}", "type": "string" }]
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "https://api.shop.test", "type": "string" },
+    { "key": "accessToken", "value": "", "type": "string", "description": "Set by the login request" }
+  ],
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": { "type": "text/javascript", "exec": ["pm.variables.set('startedAt', Date.now());"] }
+    }
+  ],
+  "item": [
+    {
+      "name": "Orders",
+      "id": "folder-orders",
+      "description": "Order management",
+      "item": [
+        {
+          "name": "List orders",
+          "id": "request-list-orders",
+          "request": {
+            "method": "get",
+            "description": "Open orders first.",
+            "url": {
+              "raw": "{{baseUrl}}/v2/orders?status=open&limit",
+              "host": ["{{baseUrl}}"],
+              "path": ["v2", "orders"],
+              "query": [
+                { "key": "status", "value": "open" },
+                { "key": "limit", "value": null, "disabled": true, "description": "Page size" }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Archive",
+          "id": "folder-archive",
+          "variable": [{ "key": "archiveYear", "value": 2025 }],
+          "item": [
+            {
+              "name": "Restore order",
+              "request": {
+                "method": "POST",
+                "header": "Content-Type: application/json\nX-Trace: on",
+                "url": {
+                  "raw": "{{baseUrl}}/v2/orders/:orderId/restore",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["v2", "orders", ":orderId", "restore"],
+                  "variable": [{ "key": "orderId", "value": "42", "description": "Order ID" }]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\"reason\": \"mistake\"}",
+                  "options": { "raw": { "language": "json" } }
+                }
+              },
+              "response": [
+                {
+                  "name": "Restored",
+                  "status": "OK",
+                  "code": 200,
+                  "header": [{ "key": "Content-Type", "value": "application/json" }],
+                  "body": "{\"id\": 42}",
+                  "originalRequest": { "method": "POST", "url": "{{baseUrl}}/v2/orders/42/restore" }
+                }
+              ]
+            },
+            { "name": "Empty subfolder", "item": [] }
+          ]
+        },
+        {
+          "name": "Cancel order",
+          "request": { "method": "DELETE", "url": "{{baseUrl}}/v2/orders/:orderId" },
+          "response": []
+        }
+      ]
+    },
+    { "name": "Health check", "request": "https://status.shop.test/health" },
+    {
+      "name": "Admin",
+      "auth": {
+        "type": "basic",
+        "basic": [
+          { "key": "username", "value": "admin" },
+          { "key": "password", "value": "{{adminPassword}}" }
+        ]
+      },
+      "item": [
+        {
+          "name": "Import products",
+          "request": {
+            "method": "PUT",
+            "url": {
+              "raw": "{{baseUrl}}/v1/products/import",
+              "host": ["{{baseUrl}}"],
+              "path": ["v1", "products", "import"]
+            },
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                { "key": "file", "type": "file", "src": "products.csv" },
+                { "key": "dryRun", "value": "true", "type": "text" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Public catalogue",
+          "request": {
+            "method": "POST",
+            "auth": { "type": "noauth" },
+            "url": { "raw": "{{baseUrl}}/graphql", "host": ["{{baseUrl}}"], "path": ["graphql"] },
+            "body": { "mode": "graphql", "graphql": { "query": "{ products { id } }", "variables": "" } }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('ok', () => {", "  pm.response.to.have.status(200);", "});"]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Upload price list",
+          "protocolProfileBehavior": { "disableBodyPruning": true },
+          "request": {
+            "method": "POST",
+            "url": { "raw": "{{baseUrl}}/v1/prices", "host": ["{{baseUrl}}"], "path": ["v1", "prices"] },
+            "body": { "mode": "file", "file": { "src": "prices.csv" } }
+          }
+        }
+      ]
+    }
+  ]
+}
