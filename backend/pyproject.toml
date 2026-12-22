@@ -2,7 +2,7 @@
 name = "collectiq-backend"
 version = "0.1.0"
 description = "CollectIQ API: collection storage, search and AI orchestration."
-requires-python = ">=3.13"
+requires-python = "==3.13.*"
 dependencies = [
     "alembic>=1.20.1",
     "asyncpg>=0.32.0",
