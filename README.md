@@ -171,6 +171,8 @@ cd backend && uv run python -m app.commands.detect_versions
 
 ## Chat about one request
 
+The full walkthrough is in [07-chat-feature.md](07-chat-feature.md).
+
 The chat button on a request opens a side panel. Questions are answered by Gemini from that
 request's documents only, plus its folders and collection; other requests are never sent.
 

@@ -16,6 +16,7 @@ No question is too basic. Read them in this order:
 | 4 | [How a request travels](04-request-flow.md) | follow one click in the browser all the way to the database and back |
 | 5 | [Database](05-database.md) | see every table, column and relationship |
 | 6 | [Python models](06-python-models.md) | see every Python class that holds data, and which layer uses it |
+| 7 | [How the API chat works](07-chat-feature.md) | understand the RAG chat in depth: documents, redaction, embeddings, retrieval, the prompt, the Gemini call, retries, streaming and saving |
 
 The full product plan, milestone by milestone, is in [docs/project-plan.pdf](docs/project-plan.pdf).
 
