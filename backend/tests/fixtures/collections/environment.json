@@ -1,0 +1,6 @@
+{
+  "id": "e1",
+  "name": "Staging",
+  "values": [{ "key": "baseUrl", "value": "https://staging.example.com", "enabled": true }],
+  "_postman_variable_scope": "environment"
+}

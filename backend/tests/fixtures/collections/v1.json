@@ -1,0 +1,7 @@
+{
+  "id": "a1b2c3",
+  "name": "Legacy collection",
+  "order": ["r1"],
+  "folders": [],
+  "requests": [{ "id": "r1", "url": "https://api.example.com", "method": "GET" }]
+}

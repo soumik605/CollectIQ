@@ -18,9 +18,10 @@ class AppError(Exception):
     status_code: int = HTTPStatus.INTERNAL_SERVER_ERROR
     code: str = "internal_error"
 
-    def __init__(self, message: str) -> None:
+    def __init__(self, message: str, details: list[dict[str, Any]] | None = None) -> None:
         super().__init__(message)
         self.message = message
+        self.details = details
 
 
 class NotFoundError(AppError):
@@ -32,6 +33,40 @@ class ConfigurationError(AppError):
     """The app is running but its setup is incomplete, for example migrations were not run."""
 
     code = "configuration_error"
+
+
+class ContentTooLargeError(AppError):
+    status_code = HTTPStatus.CONTENT_TOO_LARGE
+    code = "content_too_large"
+
+
+# Collection import errors. Each `details` entry is {"location": ..., "message": ...}.
+
+
+class InvalidFileError(AppError):
+    """The upload is not something we can read: wrong file type or not UTF-8 text."""
+
+    status_code = HTTPStatus.UNPROCESSABLE_CONTENT
+    code = "invalid_file"
+
+
+class InvalidJsonError(AppError):
+    status_code = HTTPStatus.UNPROCESSABLE_CONTENT
+    code = "invalid_json"
+
+
+class UnsupportedFormatError(AppError):
+    """Valid JSON, but not a Postman Collection v2.1 (e.g. OpenAPI or a v2.0 export)."""
+
+    status_code = HTTPStatus.UNPROCESSABLE_CONTENT
+    code = "unsupported_format"
+
+
+class InvalidCollectionError(AppError):
+    """Claims to be Postman Collection v2.1 but does not match its schema."""
+
+    status_code = HTTPStatus.UNPROCESSABLE_CONTENT
+    code = "invalid_collection"
 
 
 def error_response(
@@ -68,7 +103,7 @@ def _status_code_name(status_code: int) -> str:
 def register_exception_handlers(app: FastAPI) -> None:
     @app.exception_handler(AppError)
     async def handle_app_error(_request: Request, exc: AppError) -> JSONResponse:
-        return error_response(exc.status_code, exc.code, exc.message)
+        return error_response(exc.status_code, exc.code, exc.message, exc.details)
 
     @app.exception_handler(StarletteHTTPException)
     async def handle_http_exception(_request: Request, exc: StarletteHTTPException) -> JSONResponse:

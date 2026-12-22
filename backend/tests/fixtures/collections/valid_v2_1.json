@@ -1,0 +1,130 @@
+{
+  "info": {
+    "_postman_id": "5f8c2a1e-3b7d-4c9e-a1f2-0d6e8b4c7a93",
+    "name": "Customer API",
+    "description": "Manage customers and their addresses.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "_exporter_id": "1234567"
+  },
+  "item": [
+    {
+      "name": "Customers",
+      "description": { "content": "Customer endpoints", "type": "text/markdown" },
+      "item": [
+        {
+          "name": "List customers",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": ["pm.test('status is 200', () => pm.response.to.have.status(200));"],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": {
+              "raw": "{{baseUrl}}/v1/customers?page=1",
+              "host": ["{{baseUrl}}"],
+              "path": ["v1", "customers"],
+              "query": [{ "key": "page", "value": "1", "description": "Page number" }]
+            }
+          },
+          "response": [
+            {
+              "name": "Two customers",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": { "raw": "{{baseUrl}}/v1/customers", "host": ["{{baseUrl}}"], "path": ["v1", "customers"] }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [{ "key": "Content-Type", "value": "application/json" }],
+              "cookie": [],
+              "body": "[{\"id\": 1}, {\"id\": 2}]"
+            }
+          ]
+        },
+        {
+          "name": "Create customer",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Ana\",\n  \"email\": \"ana@example.com\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": { "raw": "{{baseUrl}}/v1/customers", "host": ["{{baseUrl}}"], "path": ["v1", "customers"] }
+          },
+          "response": []
+        },
+        {
+          "name": "Addresses",
+          "auth": { "type": "apikey", "apikey": [{ "key": "key", "value": "X-API-Key", "type": "string" }, { "key": "value", "value": "{{apiKey}}", "type": "string" }] },
+          "item": [
+            {
+              "name": "Get address",
+              "protocolProfileBehavior": { "disableBodyPruning": true },
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/customers/:customerId/addresses/:addressId",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["v1", "customers", ":customerId", "addresses", ":addressId"],
+                  "variable": [{ "key": "customerId", "value": "42" }, { "key": "addressId", "value": "7" }]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Upload proof of address",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "body": {
+                  "mode": "formdata",
+                  "formdata": [
+                    { "key": "document", "type": "file", "src": "/path/to/proof.pdf" },
+                    { "key": "note", "value": "Utility bill", "type": "text" }
+                  ]
+                },
+                "url": "{{baseUrl}}/v1/addresses/proof"
+              },
+              "response": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Get token",
+      "request": {
+        "auth": { "type": "noauth" },
+        "method": "POST",
+        "header": [],
+        "body": {
+          "mode": "urlencoded",
+          "urlencoded": [
+            { "key": "grant_type", "value": "client_credentials", "type": "text" },
+            { "key": "client_id", "value": "{{clientId}}", "type": "text" }
+          ]
+        },
+        "url": { "raw": "{{baseUrl}}/oauth/token", "host": ["{{baseUrl}}"], "path": ["oauth", "token"] }
+      },
+      "response": []
+    }
+  ],
+  "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{token}}", "type": "string" }] },
+  "event": [
+    { "listen": "prerequest", "script": { "type": "text/javascript", "exec": [""] } }
+  ],
+  "variable": [
+    { "key": "baseUrl", "value": "https://api.example.com", "type": "string" }
+  ]
+}
