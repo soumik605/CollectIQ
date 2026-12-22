@@ -11,8 +11,9 @@ JSON is in scope; OpenAPI, documentation URLs and Postman environment files are 
 
 Done so far: all of Milestone 1 (service foundation, import with validation, parsing into stored
 folders and requests), and from Milestone 2 the collection explorer (`collection_service.py`,
-frontend `features/collections/`) and the API detail view (`app/postman/request_view.py`, frontend
-`features/request-detail/`). Next up: Milestone 2, version grouping and temporary archive.
+frontend `features/collections/`), the API detail view (`app/postman/request_view.py`, frontend
+`features/request-detail/`), and version grouping and temporary archive
+(`app/postman/versions.py`). Next up: Milestone 3, RAG document preparation and indexing.
 
 ## Layout
 
@@ -86,6 +87,14 @@ If a virtualenv is active globally (for example from pyenv), `uv` warns that it 
   stored JSON of its collection and folders (`CollectionRepository.folders_above`).
 - `required` is set only from an explicit "Required"/"Optional" at the start of a description.
   Never infer it.
+- Versions: `detected_version` comes from `detect_versions` (explicit evidence only; never
+  `info.version`). A user's correction sets `version_assigned`/`assigned_version`, which
+  detection never touches. Filter on the computed `version` column.
+- Archived requests (`archived_at` set) are left out of browsing, counts and, later, search and
+  RAG. Use the repository's `_IS_VISIBLE` condition in every such query. Archiving never changes
+  `raw`. Export behaviour is decided in M4.
+- Views inside the collection page report changes (archive, version) through `CollectionChanges`,
+  which makes the page reload its tree and counts.
 - In the frontend, show text that may hold placeholders with `app-variable-text`, and values that
   may be secrets with `app-secret-value` (masked until shown).
 

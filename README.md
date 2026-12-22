@@ -115,7 +115,8 @@ A rejected import writes nothing.
 | --- | --- |
 | `GET :8000/api/v1/collections` | The user's collections, newest first, with request and folder counts |
 | `GET :8000/api/v1/collections/{id}` | One collection's summary |
-| `GET :8000/api/v1/collections/{id}/items` | Every folder and request as a flat list (`parent_id`, `position`, `name`, `method`, `path`); the client builds the tree |
+| `GET :8000/api/v1/collections/{id}/items` | Every folder and every request that is not archived, as a flat list (`parent_id`, `position`, `name`, `method`, `path`, `version`); the client builds the tree |
+| `GET :8000/api/v1/collections/{id}/archived` | Archived requests, most recently archived first |
 | `GET :8000/api/v1/collections/{id}/requests/{request_id}` | One request in full: URL parts, headers, body, saved examples, and what it inherits: the auth in effect and where it is set, scripts in run order, and the collection and folder variables in scope |
 
 The explorer builds the tree, filters and sorts in the browser and renders only the visible rows
@@ -133,6 +134,32 @@ Examples and Variables. Every value comes from the stored collection:
   (for example `(Required) Order status`); they are never guessed.
 - Values with secret-looking keys (password, token, API key and so on) are masked until shown.
 - Headers and bodies have a structured view (tables, formatted JSON) and the raw text.
+
+## Versions and archive
+
+Each request gets an API version from explicit evidence only, checked in this order:
+
+1. a URL path segment such as `/v2/`;
+2. the request's name, such as "Get exchange rates V3" or "Get a balance (v1)";
+3. the name of the nearest folder that has one, such as "v1 (deprecated)".
+
+Otherwise the version is unknown. The collection's own `info.version` is never used. The detail view
+says which rule applied, and users can correct the version or mark it unknown; detection never
+overrides a correction. The explorer filters by version while keeping the folder hierarchy.
+
+| Endpoint | Does |
+| --- | --- |
+| `PUT .../requests/{request_id}/version` | Sets the version: `{"version": "v2"}`, or `{"version": null}` for unknown. "V2" and "2" are stored as "v2" |
+| `DELETE .../requests/{request_id}/version` | Goes back to the detected version |
+| `POST .../requests/{request_id}/archive` | Hides the request from browsing and search. Its JSON is not changed |
+| `POST .../requests/{request_id}/restore` | Brings it back |
+
+Collections imported before versions existed, or after the rules in `app/postman/versions.py`
+change, need detection run again. Versions that users set are kept:
+
+```sh
+cd backend && uv run python -m app.commands.detect_versions
+```
 
 ## How a collection is stored
 
