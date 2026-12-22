@@ -2,7 +2,7 @@ import uuid
 from collections.abc import Sequence
 from dataclasses import dataclass, fields
 
-from sqlalchemy import RowMapping, ScalarSelect, func, literal, select
+from sqlalchemy import ColumnElement, RowMapping, ScalarSelect, Select, func, literal, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased, undefer
 
@@ -28,6 +28,9 @@ class NewCollectionItem:
     url: str | None
     path: str | None
     raw: str
+    detected_version: str | None
+    version_source: str | None
+    version_evidence: str | None
 
 
 _NEW_ITEM_COLUMNS = [field.name for field in fields(NewCollectionItem)]
@@ -36,15 +39,39 @@ _NEW_ITEM_COLUMNS = [field.name for field in fields(NewCollectionItem)]
 @dataclass(frozen=True)
 class CollectionWithCounts:
     collection: Collection
-    request_count: int
+    request_count: int  # not archived
+    archived_count: int
     folder_count: int
 
 
-def _count_of(kind: ItemKind) -> ScalarSelect[int]:
+@dataclass(frozen=True, slots=True)
+class DetectedVersionRow:
+    item_id: uuid.UUID
+    version: str | None
+    source: str | None
+    evidence: str | None
+
+
+_IS_REQUEST = CollectionItem.kind == ItemKind.REQUEST
+_IS_ARCHIVED = CollectionItem.archived_at.is_not(None)
+# What browsing (and later search) shows: every folder, and requests that are not archived.
+_IS_VISIBLE = ~_IS_REQUEST | CollectionItem.archived_at.is_(None)
+
+
+def _count_where(*conditions: ColumnElement[bool]) -> ScalarSelect[int]:
     return (
         select(func.count())
-        .where(CollectionItem.collection_id == Collection.id, CollectionItem.kind == kind)
+        .where(CollectionItem.collection_id == Collection.id, *conditions)
         .scalar_subquery()
+    )
+
+
+def _select_with_counts() -> Select[Collection, int, int, int]:
+    return select(
+        Collection,
+        _count_where(_IS_REQUEST, ~_IS_ARCHIVED),
+        _count_where(_IS_REQUEST, _IS_ARCHIVED),
+        _count_where(CollectionItem.kind == ItemKind.FOLDER),
     )
 
 
@@ -82,7 +109,7 @@ class CollectionRepository:
     async def list_for_user(self, user_id: uuid.UUID) -> list[CollectionWithCounts]:
         """The user's collections, newest first."""
         result = await self._session.execute(
-            select(Collection, _count_of(ItemKind.REQUEST), _count_of(ItemKind.FOLDER))
+            _select_with_counts()
             .where(Collection.user_id == user_id)
             .order_by(Collection.created_at.desc())
         )
@@ -92,7 +119,7 @@ class CollectionRepository:
         self, collection_id: uuid.UUID, user_id: uuid.UUID
     ) -> CollectionWithCounts | None:
         result = await self._session.execute(
-            select(Collection, _count_of(ItemKind.REQUEST), _count_of(ItemKind.FOLDER)).where(
+            _select_with_counts().where(
                 Collection.id == collection_id, Collection.user_id == user_id
             )
         )
@@ -100,7 +127,10 @@ class CollectionRepository:
         return CollectionWithCounts(*row) if row else None
 
     async def list_item_summaries(self, collection_id: uuid.UUID) -> Sequence[RowMapping]:
-        """Every folder and request, without their raw JSON. Callers build the tree."""
+        """Every folder and every request that is not archived, without their raw JSON.
+
+        Callers build the tree.
+        """
         result = await self._session.execute(
             select(
                 CollectionItem.id,
@@ -110,11 +140,80 @@ class CollectionRepository:
                 CollectionItem.name,
                 CollectionItem.method,
                 CollectionItem.path,
+                CollectionItem.version,
             )
-            .where(CollectionItem.collection_id == collection_id)
+            .where(CollectionItem.collection_id == collection_id, _IS_VISIBLE)
             .order_by(CollectionItem.parent_id, CollectionItem.position)
         )
         return result.mappings().all()
+
+    async def list_archived(self, collection_id: uuid.UUID) -> Sequence[RowMapping]:
+        """Archived requests, most recently archived first."""
+        result = await self._session.execute(
+            select(
+                CollectionItem.id,
+                CollectionItem.parent_id,
+                CollectionItem.name,
+                CollectionItem.method,
+                CollectionItem.path,
+                CollectionItem.version,
+                CollectionItem.archived_at,
+            )
+            .where(CollectionItem.collection_id == collection_id, _IS_REQUEST, _IS_ARCHIVED)
+            .order_by(CollectionItem.archived_at.desc(), CollectionItem.name)
+        )
+        return result.mappings().all()
+
+    async def list_folders(self, collection_id: uuid.UUID) -> Sequence[RowMapping]:
+        """Every folder's ID, parent and name."""
+        result = await self._session.execute(
+            select(CollectionItem.id, CollectionItem.parent_id, CollectionItem.name).where(
+                CollectionItem.collection_id == collection_id,
+                CollectionItem.kind == ItemKind.FOLDER,
+            )
+        )
+        return result.mappings().all()
+
+    async def list_version_candidates(self, collection_id: uuid.UUID) -> Sequence[RowMapping]:
+        """What version detection reads, for every folder and request (archived ones too)."""
+        result = await self._session.execute(
+            select(
+                CollectionItem.id,
+                CollectionItem.parent_id,
+                CollectionItem.kind,
+                CollectionItem.name,
+                CollectionItem.path,
+            ).where(CollectionItem.collection_id == collection_id)
+        )
+        return result.mappings().all()
+
+    async def set_detected_versions(self, rows: Sequence[DetectedVersionRow]) -> None:
+        """Store newly detected versions in one statement. Assigned versions are kept."""
+        if not rows:
+            return
+        await self._session.execute(
+            text(
+                """
+                UPDATE collection_items AS item
+                SET detected_version = found.version,
+                    version_source = found.source,
+                    version_evidence = found.evidence
+                FROM unnest(
+                    CAST(:ids AS uuid[]),
+                    CAST(:versions AS varchar[]),
+                    CAST(:sources AS varchar[]),
+                    CAST(:evidence AS text[])
+                ) AS found(id, version, source, evidence)
+                WHERE item.id = found.id
+                """
+            ),
+            {
+                "ids": [row.item_id for row in rows],
+                "versions": [row.version for row in rows],
+                "sources": [row.source for row in rows],
+                "evidence": [row.evidence for row in rows],
+            },
+        )
 
     async def get_item(self, collection_id: uuid.UUID, item_id: uuid.UUID) -> CollectionItem | None:
         return await self._session.scalar(

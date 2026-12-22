@@ -1,0 +1,18 @@
+{
+  "info": {
+    "name": "Rates API",
+    "version": "5.0.0",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Accounts v1",
+      "item": [
+        { "name": "Get an account", "request": { "method": "GET", "url": "{{baseUrl}}/accounts/:id" } },
+        { "name": "List orders", "request": { "method": "GET", "url": "{{baseUrl}}/api/v2/orders" } }
+      ]
+    },
+    { "name": "Get exchange rates V3", "request": { "method": "GET", "url": "{{baseUrl}}/rates" } },
+    { "name": "Health", "request": { "method": "GET", "url": "{{baseUrl}}/health" } }
+  ]
+}

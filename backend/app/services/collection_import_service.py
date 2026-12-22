@@ -32,6 +32,7 @@ from app.postman.validation import (
     format_location,
     validate_against_schema,
 )
+from app.postman.versions import VersionCandidate, detect_versions
 from app.repositories.collection_repository import CollectionRepository, NewCollectionItem
 
 logger = get_logger(__name__)
@@ -174,6 +175,17 @@ def _prepare_import(text: str) -> _PreparedImport:
 def _new_items(collection_id: uuid.UUID, items: list[ParsedItem]) -> list[NewCollectionItem]:
     """IDs are made here, rather than by the database, so each child can point at its parent."""
     ids = [uuid.uuid4() for _ in items]
+    versions = detect_versions(
+        [
+            VersionCandidate(
+                parent=item.parent,
+                kind=item.kind,
+                name=item.name,
+                path=item.request.url.path if item.request and item.request.url else None,
+            )
+            for item in items
+        ]
+    )
     return [
         NewCollectionItem(
             id=ids[index],
@@ -189,8 +201,11 @@ def _new_items(collection_id: uuid.UUID, items: list[ParsedItem]) -> list[NewCol
             url=item.request.url.raw if item.request and item.request.url else None,
             path=item.request.url.path if item.request and item.request.url else None,
             raw=json.dumps(item.raw),
+            detected_version=version.version if version else None,
+            version_source=version.source if version else None,
+            version_evidence=version.evidence if version else None,
         )
-        for index, item in enumerate(items)
+        for index, (item, version) in enumerate(zip(items, versions, strict=True))
     ]
 
 
@@ -239,7 +254,7 @@ async def _import(
 
     logger.info(
         "collection_imported",
-        collection_id=str(collection.id),
+        collection_id=collection.id,
         source=source,
         size_bytes=size_bytes,
         request_count=parsed.request_count,

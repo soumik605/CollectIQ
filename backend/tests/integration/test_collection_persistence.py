@@ -13,6 +13,7 @@ from app.models.collection import Collection
 from app.models.collection_item import CollectionItem
 from app.postman.parser import assemble_collection
 from app.services.collection_import_service import import_from_text
+from app.services.collection_service import redetect_versions
 from app.services.user_service import get_default_user
 from tests.fixtures import collection_path, load_collection
 
@@ -121,3 +122,34 @@ async def test_deleting_a_collection_deletes_its_items(
         await session.commit()
 
         assert await load_items(session, shop_id) == []
+
+
+async def test_detecting_versions_again_keeps_what_users_assigned(
+    session_factory: async_sessionmaker[AsyncSession], shop_id: uuid.UUID
+) -> None:
+    async with session_factory() as session:
+        await session.execute(
+            update(CollectionItem)
+            .where(CollectionItem.collection_id == shop_id)
+            .values(detected_version=None, version_source=None, version_evidence=None)
+        )
+        await session.execute(
+            update(CollectionItem)
+            .where(CollectionItem.collection_id == shop_id, CollectionItem.name == "Cancel order")
+            .values(version_assigned=True, assigned_version="v9")
+        )
+        await session.commit()
+
+    async with session_factory() as session:
+        found = await redetect_versions(session, shop_id)
+
+    async with session_factory() as session:
+        versions = {
+            item.name: (item.detected_version, item.version)
+            for item in await load_items(session, shop_id)
+            if item.kind == "request"
+        }
+    assert found == 5
+    assert versions["Restore order"] == ("v2", "v2")
+    assert versions["Cancel order"] == ("v2", "v9")
+    assert versions["Health check"] == (None, None)
