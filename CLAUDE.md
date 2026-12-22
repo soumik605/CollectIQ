@@ -9,9 +9,10 @@ An API documentation and error-debugging copilot. Users import a Postman Collect
 then browse, search, chat with, edit, generate code for and run its requests. Only Postman v2.1
 JSON is in scope; OpenAPI, documentation URLs and Postman environment files are not.
 
-Done so far: all of Milestone 1: the service foundation, collection import with validation (the
-frontend `features/import/`), and parsing into stored folders and requests (`app/postman/`,
-`collection_import_service.py`). Next up: Milestone 2, the collection explorer.
+Done so far: all of Milestone 1 (service foundation, import with validation, parsing into stored
+folders and requests), and from Milestone 2 the collection explorer (`collection_service.py`,
+frontend `features/collections/`). Next up: Milestone 2, the API detail view, which replaces the
+request overview panel (`request-overview-panel.ts`) with tabs for every request field.
 
 ## Layout
 
@@ -75,6 +76,11 @@ If a virtualenv is active globally (for example from pyenv), `uv` warns that it 
   down to children).
 - `raw` and `original_json` are deferred columns: load them with `undefer(...)` only when needed.
 - Bulk-load many rows with `COPY` (see `CollectionRepository.add_items`), not ORM inserts.
+- Every read is scoped to the current user: load the collection with `get_for_user` first, and
+  find items by collection ID and item ID together, never by item ID alone.
+- The explorer tree logic is pure functions in `features/collections/collection-tree.ts`; keep it
+  iterative (no recursion), since folders can nest thousands deep. Large lists use CDK virtual
+  scroll.
 
 ## Frontend conventions
 

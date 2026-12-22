@@ -3,8 +3,9 @@
 An API documentation and error-debugging copilot. Users import a Postman Collection v2.1 JSON file,
 then browse, search, chat with, edit, generate code for and run its requests.
 
-**Status:** Milestone 1 is done: the service foundation, collection import with validation, and
-parsing into stored folders and requests. Browsing, search, chat and execution are not built yet. See the full plan in [docs/project-plan.pdf](docs/project-plan.pdf).
+**Status:** Milestone 1 is done, and Milestone 2 has started with the collection explorer: browse
+a collection's folders and requests, filter and sort them, and open a request's overview. The
+full request detail view, search, chat and execution are not built yet. See the full plan in [docs/project-plan.pdf](docs/project-plan.pdf).
 
 | Service | Stack | Port |
 | --- | --- | --- |
@@ -107,6 +108,20 @@ document is checked against the official v2.1.0 schema, and other formats (v1, v
 OpenAPI) are rejected with a message that says what to do instead. Errors use the standard format
 below, with `details` locating the problem, such as `line 3, column 16` or `item[0].request`.
 A rejected import writes nothing.
+
+## Browsing collections
+
+| Endpoint | Returns |
+| --- | --- |
+| `GET :8000/api/v1/collections` | The user's collections, newest first, with request and folder counts |
+| `GET :8000/api/v1/collections/{id}` | One collection's summary |
+| `GET :8000/api/v1/collections/{id}/items` | Every folder and request as a flat list (`parent_id`, `position`, `name`, `method`, `path`); the client builds the tree |
+| `GET :8000/api/v1/collections/{id}/requests/{request_id}` | One request's stored overview: method, URL, description and the folders it is in |
+
+The explorer builds the tree, filters and sorts in the browser and renders only the visible rows
+(Angular CDK virtual scroll), so a collection with tens of thousands of requests stays responsive.
+For reference, 43,000 requests make an 8 MB items response; compress responses at the reverse
+proxy when deploying.
 
 ## How a collection is stored
 
