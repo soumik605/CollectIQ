@@ -9,8 +9,9 @@ An API documentation and error-debugging copilot. Users import a Postman Collect
 then browse, search, chat with, edit, generate code for and run its requests. Only Postman v2.1
 JSON is in scope; OpenAPI, documentation URLs and Postman environment files are not.
 
-Done so far: Milestone 1, application and service foundation. Next up: Milestone 1 collection
-import, validation and parsing.
+Done so far: Milestone 1, application and service foundation, and collection import with
+validation (`app/postman/`, `collection_import_service.py`, the frontend `features/import/`).
+Next up: Milestone 1 parsing of the imported collection into requests and folders.
 
 ## Layout
 

@@ -3,8 +3,8 @@
 An API documentation and error-debugging copilot. Users import a Postman Collection v2.1 JSON file,
 then browse, search, chat with, edit, generate code for and run its requests.
 
-**Status:** Milestone 1, application and service foundation. Collection import, search, chat and
-execution are not built yet. See the full plan in [docs/project-plan.pdf](docs/project-plan.pdf).
+**Status:** Milestone 1. The service foundation and collection import with validation are done;
+parsing requests into their own tables, search, chat and execution are not built yet. See the full plan in [docs/project-plan.pdf](docs/project-plan.pdf).
 
 | Service | Stack | Port |
 | --- | --- | --- |
@@ -34,8 +34,8 @@ make db-setup               # creates both databases and runs the migrations
 make dev                    # starts all three services; Ctrl+C stops them
 ```
 
-Then open http://localhost:4200. The status page shows live health for the backend, database and
-runner. The API docs are at http://localhost:8000/api/v1/docs.
+Then open http://localhost:4200 to import a collection, by uploading the exported file or pasting
+its JSON. The status page shows live health for the backend, database and runner. The API docs are at http://localhost:8000/api/v1/docs.
 
 With Homebrew PostgreSQL your macOS user name usually works without a password:
 `DATABASE_URL=postgresql+asyncpg://<your-user>@localhost:5432/collectiq`.
@@ -94,6 +94,24 @@ scripts/dev.sh      starts all services for development
 | `GET :8000/api/v1/health/ready` | PostgreSQL answers (200, or 503 if not). Also reports whether the runner is reachable, without failing on it |
 | `GET :4000/health/live` | The runner process is running |
 
+## Collection import
+
+| Endpoint | Body |
+| --- | --- |
+| `POST :8000/api/v1/collections/import/file` | `multipart/form-data` with a `.json` file in the `file` field |
+| `POST :8000/api/v1/collections/import/text` | JSON `{"content": "<the collection JSON as a string>"}` |
+
+Both return `201` with the stored collection's name, description, request and folder counts, and
+any warnings (for example, an empty collection). Only Postman Collection v2.1 is accepted: the
+document is checked against the official v2.1.0 schema, and other formats (v1, v2.0, environments,
+OpenAPI) are rejected with a message that says what to do instead. Errors use the standard format
+below, with `details` locating the problem, such as `line 3, column 16` or `item[0].request`.
+A rejected import writes nothing. The uploaded document is stored unchanged in
+`collections.original_json`.
+
+Uploads and pasted text are limited to `MAX_UPLOAD_SIZE_MB` (413 `content_too_large`). Request
+bodies are capped at twice that, which leaves room for pasted JSON escaped inside a JSON body.
+
 ## Logging and errors
 
 Both the backend and the runner write one JSON object per line to stdout, with `timestamp`,
@@ -122,7 +140,7 @@ All services read the root `.env` file. Real environment variables take preceden
 | `CORS_ORIGINS` | backend | none | Comma-separated browser origins allowed to call the API |
 | `RUNNER_URL` | backend | `http://localhost:4000` | Where the backend reaches the runner |
 | `RUNNER_TIMEOUT_SECONDS` | backend | `2` | Timeout for calls to the runner |
-| `MAX_UPLOAD_SIZE_MB` | backend | `50` | Largest collection upload accepted (used from collection import) |
+| `MAX_UPLOAD_SIZE_MB` | backend | `50` | Largest collection accepted by import, uploaded or pasted. The frontend's `maxUploadSizeMb` in `src/environments/` should match |
 | `GEMINI_API_KEY` | backend | blank | Optional. Leave blank until Milestone 3; the app starts without it |
 | `GEMINI_MODEL` | backend | `gemini-3.8-flash` | Main Gemini model |
 | `GEMINI_FALLBACK_MODEL` | backend | `gemini-3.5-flash-lite` | Used when the main model is rate-limited |
