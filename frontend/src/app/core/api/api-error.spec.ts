@@ -13,6 +13,28 @@ describe('toApiError', () => {
     expect(toApiError(error)).toEqual({ message: 'No such API.', requestId: 'req-9' });
   });
 
+  it('turns error details into readable lines', () => {
+    const error = new HttpErrorResponse({
+      status: 422,
+      error: {
+        error: {
+          code: 'invalid_collection',
+          message: 'The collection does not match the Postman v2.1 format.',
+          details: [
+            { location: 'item[0].request', message: 'must be an object or a string' },
+            { message: 'line 3, column 16' },
+            { location: 'ignored without a message' },
+          ],
+        },
+      },
+    });
+
+    expect(toApiError(error).details).toEqual([
+      'item[0].request: must be an object or a string',
+      'line 3, column 16',
+    ]);
+  });
+
   it('explains a network failure', () => {
     const error = new HttpErrorResponse({ status: 0 });
 

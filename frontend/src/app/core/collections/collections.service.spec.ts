@@ -1,0 +1,66 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { TestBed } from '@angular/core/testing';
+import { firstValueFrom } from 'rxjs';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+
+import { API_BASE_URL } from '../api/api-config';
+import type { CollectionImportResult } from './collection.models';
+import { CollectionsService } from './collections.service';
+
+const imported: CollectionImportResult = {
+  id: '7d1c0f9e-5b1a-4f4e-9d38-0f6f1d2b8a11',
+  name: 'Petstore',
+  description: null,
+  postman_id: null,
+  source: 'paste',
+  source_filename: null,
+  request_count: 3,
+  folder_count: 1,
+  warnings: [],
+  created_at: '2026-12-22T10:00:00Z',
+};
+
+describe('CollectionsService', () => {
+  let service: CollectionsService;
+  let http: HttpTestingController;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: API_BASE_URL, useValue: 'http://api.test/api/v1' },
+      ],
+    });
+    service = TestBed.inject(CollectionsService);
+    http = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => {
+    http.verify();
+  });
+
+  it('uploads a file as multipart form data', async () => {
+    const file = new File(['{}'], 'petstore.json', { type: 'application/json' });
+    const result = firstValueFrom(service.importFile(file));
+
+    const request = http.expectOne('http://api.test/api/v1/collections/import/file');
+    expect(request.request.method).toBe('POST');
+    const body = request.request.body as FormData;
+    expect((body.get('file') as File).name).toBe('petstore.json');
+    request.flush(imported);
+
+    expect(await result).toEqual(imported);
+  });
+
+  it('sends pasted JSON as the content of a JSON body', async () => {
+    const result = firstValueFrom(service.importText('{"info": {}}'));
+
+    const request = http.expectOne('http://api.test/api/v1/collections/import/text');
+    expect(request.request.body).toEqual({ content: '{"info": {}}' });
+    request.flush(imported);
+
+    expect(await result).toEqual(imported);
+  });
+});

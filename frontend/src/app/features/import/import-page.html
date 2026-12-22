@@ -1,0 +1,132 @@
+<div class="page-header">
+  <h1>Import collection</h1>
+</div>
+
+@if (result(); as collection) {
+  <section class="card summary" aria-labelledby="imported-title">
+    <p class="eyebrow">Collection imported</p>
+    <h2 id="imported-title">{{ collection.name }}</h2>
+    @if (collection.description) {
+      <p class="description">{{ collection.description }}</p>
+    }
+
+    <dl class="facts">
+      <div>
+        <dt>Requests</dt>
+        <dd>{{ collection.request_count }}</dd>
+      </div>
+      <div>
+        <dt>Folders</dt>
+        <dd>{{ collection.folder_count }}</dd>
+      </div>
+      <div>
+        <dt>Source</dt>
+        <dd>{{ collection.source_filename ?? 'Pasted JSON' }}</dd>
+      </div>
+    </dl>
+
+    @if (collection.warnings.length > 0) {
+      <ul class="warnings">
+        @for (warning of collection.warnings; track warning) {
+          <li>{{ warning }}</li>
+        }
+      </ul>
+    }
+
+    <button type="button" (click)="importAnother()">Import another collection</button>
+  </section>
+} @else {
+  <p class="intro">
+    Import a Postman Collection v2.1 JSON file. In Postman, choose
+    <strong>Export</strong> on a collection and keep the recommended v2.1 format.
+  </p>
+
+  <div class="card">
+    <div class="tabs" role="tablist" aria-label="Import method">
+      <button
+        type="button"
+        role="tab"
+        id="tab-file"
+        aria-controls="panel"
+        [attr.aria-selected]="mode() === 'file'"
+        [class.selected]="mode() === 'file'"
+        (click)="selectMode('file')"
+      >
+        Upload file
+      </button>
+      <button
+        type="button"
+        role="tab"
+        id="tab-paste"
+        aria-controls="panel"
+        [attr.aria-selected]="mode() === 'paste'"
+        [class.selected]="mode() === 'paste'"
+        (click)="selectMode('paste')"
+      >
+        Paste JSON
+      </button>
+    </div>
+
+    <form
+      id="panel"
+      role="tabpanel"
+      [attr.aria-labelledby]="mode() === 'file' ? 'tab-file' : 'tab-paste'"
+      (submit)="$event.preventDefault(); submit()"
+    >
+      @if (mode() === 'file') {
+        <label
+          class="drop-zone"
+          [class.dragging]="dragging()"
+          (dragover)="onDragOver($event)"
+          (dragleave)="dragging.set(false)"
+          (drop)="onDrop($event)"
+        >
+          <input type="file" accept=".json,application/json" (change)="onFileSelected($event)" />
+          @if (file(); as chosen) {
+            <span class="file-name">{{ chosen.name }}</span>
+            <span class="hint">Drop or choose another file to replace it.</span>
+          } @else {
+            <span class="file-name">Drop a .json file here, or click to choose one</span>
+            <span class="hint">Up to {{ maxSizeMb }} MB</span>
+          }
+        </label>
+      } @else {
+        <label class="paste-label" for="collection-json">Collection JSON</label>
+        <textarea
+          id="collection-json"
+          spellcheck="false"
+          autocomplete="off"
+          placeholder='{ "info": { "name": "…", "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json" }, "item": [] }'
+          [value]="text()"
+          (input)="onTextInput($event)"
+        ></textarea>
+      }
+
+      @if (inputProblem(); as problem) {
+        <p class="problem" role="alert">{{ problem }}</p>
+      }
+
+      <div class="actions">
+        @if (mode() === 'paste') {
+          <button type="button" [disabled]="text() === '' || submitting()" (click)="clearText()">
+            Clear
+          </button>
+        }
+        <button type="submit" class="primary" [disabled]="!canImport()">
+          {{ submitting() ? 'Importing…' : 'Import' }}
+        </button>
+      </div>
+    </form>
+  </div>
+
+  @if (error(); as error) {
+    <app-error-message
+      class="import-error"
+      title="The collection was not imported"
+      [message]="error.message"
+      [details]="error.details ?? []"
+      [requestId]="error.requestId"
+      [canRetry]="false"
+    />
+  }
+}

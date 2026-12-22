@@ -10,6 +10,8 @@
   --color-primary-soft: #e6edfc;
   --color-success: #17703a;
   --color-success-bg: #e3f5e9;
+  --color-warning: #7a4b00;
+  --color-warning-bg: #fff6e0;
   --color-danger: #b42318;
   --color-danger-bg: #fdecea;
   --color-danger-border: #f5c2bd;
@@ -20,6 +22,8 @@
   --space-4: 1rem;
   --space-6: 1.5rem;
   --radius: 6px;
+
+  --font-mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
 
   font-family:
     system-ui,

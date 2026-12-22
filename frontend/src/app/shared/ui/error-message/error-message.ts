@@ -7,6 +7,13 @@ import { ChangeDetectionStrategy, Component, input, output } from '@angular/core
     <div class="error" role="alert">
       <p class="title">{{ title() }}</p>
       <p>{{ message() }}</p>
+      @if (details().length > 0) {
+        <ul class="details">
+          @for (detail of details(); track $index) {
+            <li>{{ detail }}</li>
+          }
+        </ul>
+      }
       @if (requestId(); as id) {
         <p class="request-id">
           Request ID: <code>{{ id }}</code>
@@ -34,6 +41,14 @@ import { ChangeDetectionStrategy, Component, input, output } from '@angular/core
       color: var(--color-danger);
     }
 
+    .details {
+      margin: 0 0 var(--space-2);
+      padding-left: var(--space-6);
+      font-family: var(--font-mono);
+      font-size: 0.85rem;
+      overflow-wrap: anywhere;
+    }
+
     .request-id {
       font-size: 0.85rem;
       color: var(--color-text-muted);
@@ -43,6 +58,7 @@ import { ChangeDetectionStrategy, Component, input, output } from '@angular/core
 export class ErrorMessage {
   readonly title = input('Something went wrong');
   readonly message = input.required<string>();
+  readonly details = input<readonly string[]>([]);
   /** Shown so a user can quote it, and it can be found in the backend logs. */
   readonly requestId = input<string>();
   readonly canRetry = input(true);

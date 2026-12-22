@@ -22,6 +22,16 @@ describe('ErrorMessage', () => {
     expect(text).toContain('req-7');
   });
 
+  it('lists the details', () => {
+    const fixture = render({ message: 'Invalid.', details: ['item[0]: bad', 'item[1]: worse'] });
+    const items = (fixture.nativeElement as HTMLElement).querySelectorAll('.details li');
+
+    expect(Array.from(items, (item) => item.textContent)).toEqual([
+      'item[0]: bad',
+      'item[1]: worse',
+    ]);
+  });
+
   it('emits retry when the button is clicked', () => {
     const fixture = render({ message: 'Failed.' });
     const onRetry = vi.fn();
