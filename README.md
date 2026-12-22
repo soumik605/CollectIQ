@@ -3,9 +3,14 @@
 An API documentation and error-debugging copilot. Users import a Postman Collection v2.1 JSON file,
 then browse, search, chat with, edit, generate code for and run its requests.
 
-**Status:** Milestone 1 is done, and Milestone 2 has started with the collection explorer: browse
-a collection's folders and requests, filter and sort them, and open a request's overview. The
-full request detail view, search, chat and execution are not built yet. See the full plan in [docs/project-plan.pdf](docs/project-plan.pdf).
+**Status:** Milestones 1 and 2 are done: import with validation, the collection explorer, the
+request detail view, and version grouping with a temporary archive. Search, chat, editing and
+execution are not built yet; Milestone 3 (RAG indexing) is next. See the full plan in
+[docs/project-plan.pdf](docs/project-plan.pdf).
+
+**New to the project?** Start with the beginner guides in [docs/README.md](docs/README.md): plain-language
+requirements, setup on Windows and macOS, the folder structure, how a request travels, the database
+and the Python models.
 
 | Service | Stack | Port |
 | --- | --- | --- |
@@ -83,7 +88,7 @@ frontend/src/app/
 runner/
   src/              config, logger, app, server, routes/, services/
   test/
-docs/               project plan
+docs/               project plan and beginner guides
 scripts/dev.sh      starts all services for development
 ```
 
