@@ -1,0 +1,1196 @@
+{
+  "info": {
+    "_postman_id": "b199f411-c8f7-5880-aec9-c555929b5980",
+    "name": "Blog & Media Publishing API",
+    "description": "Articles, media uploads, newsletter sign-ups and editor tools for a publishing platform. It contains every Postman body mode: none, raw (JSON, XML, HTML, text, JavaScript), x-www-form-urlencoded, form-data, binary file and GraphQL.\n\nMost requests go to Postman Echo, which returns what it received. The paths are therefore echo paths such as `/post`; the names and descriptions carry the publishing meaning.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Articles",
+      "description": "Create, import, change and remove articles.",
+      "item": [
+        {
+          "name": "List published articles",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "const echo = pm.response.json();",
+                  "pm.test(\"Both tag values are sent\", function () {",
+                  "    pm.expect(echo.args.tag).to.eql([\"travel\", \"food\"]);",
+                  "});",
+                  "pm.test(\"Disabled parameter and header are not sent\", function () {",
+                  "    pm.expect(echo.args).to.not.have.property(\"includeDrafts\");",
+                  "    pm.expect(echo.headers).to.not.have.property(\"x-debug\");",
+                  "});",
+                  "pm.test(\"API key is inherited from the collection\", function () {",
+                  "    pm.expect(echo.headers[\"x-api-key\"]).to.eql(pm.collectionVariables.get(\"apiKey\"));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "en-GB,en;q=0.8",
+                "description": "Preferred language"
+              },
+              {
+                "key": "X-Debug",
+                "value": "true",
+                "description": "Disabled header, must not be sent",
+                "disabled": true
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/get?status=published&tag=travel&tag=food&search=café %26 bar",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "get"
+              ],
+              "query": [
+                {
+                  "key": "status",
+                  "value": "published",
+                  "description": "Article status"
+                },
+                {
+                  "key": "tag",
+                  "value": "travel",
+                  "description": "Repeatable tag filter"
+                },
+                {
+                  "key": "tag",
+                  "value": "food"
+                },
+                {
+                  "key": "search",
+                  "value": "café %26 bar",
+                  "description": "Search text with an accent and an encoded ampersand"
+                },
+                {
+                  "key": "includeDrafts",
+                  "value": "true",
+                  "description": "Editors only",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "Lists published articles, filtered by tag. The `tag` parameter is repeated on purpose, and the draft filter is disabled."
+          },
+          "response": [],
+          "id": "d59e16ff-fc51-541b-ad91-26fc9a3ff20c"
+        },
+        {
+          "name": "Create an article (JSON)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "const echo = pm.response.json();",
+                  "pm.test(\"JSON body arrives unchanged\", function () {",
+                  "    pm.expect(echo.data.title).to.eql(\"48 hours in Kolkata\");",
+                  "    pm.expect(echo.data.heroImage).to.eql(null);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"48 hours in Kolkata\",\n  \"slug\": \"48-hours-in-kolkata\",\n  \"author\": {\n    \"id\": 17,\n    \"name\": \"Test Author\"\n  },\n  \"tags\": [\n    \"travel\",\n    \"food\"\n  ],\n  \"published\": false,\n  \"heroImage\": null,\n  \"readingMinutes\": 6.5,\n  \"summary\": \"Tea, trams and রসগোল্লা ☕\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/post",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "post"
+              ]
+            },
+            "description": "Creates an article from a JSON body with nested objects, arrays, null and unicode text."
+          },
+          "response": [
+            {
+              "name": "Article created",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"title\": \"48 hours in Kolkata\",\n  \"slug\": \"48-hours-in-kolkata\",\n  \"author\": {\n    \"id\": 17,\n    \"name\": \"Test Author\"\n  },\n  \"tags\": [\n    \"travel\",\n    \"food\"\n  ],\n  \"published\": false,\n  \"heroImage\": null,\n  \"readingMinutes\": 6.5,\n  \"summary\": \"Tea, trams and রসগোল্লা ☕\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/post",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "post"
+                  ]
+                },
+                "description": "Creates an article from a JSON body with nested objects, arrays, null and unicode text."
+              },
+              "status": "Created",
+              "code": 201,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json; charset=utf-8"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"id\": 501,\n  \"slug\": \"48-hours-in-kolkata\",\n  \"published\": false\n}",
+              "id": "cfb52ff3-9bdf-5980-af5d-9122ee956d36"
+            },
+            {
+              "name": "Validation error",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"title\": \"48 hours in Kolkata\",\n  \"slug\": \"48-hours-in-kolkata\",\n  \"author\": {\n    \"id\": 17,\n    \"name\": \"Test Author\"\n  },\n  \"tags\": [\n    \"travel\",\n    \"food\"\n  ],\n  \"published\": false,\n  \"heroImage\": null,\n  \"readingMinutes\": 6.5,\n  \"summary\": \"Tea, trams and রসগোল্লা ☕\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/post",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "post"
+                  ]
+                },
+                "description": "Creates an article from a JSON body with nested objects, arrays, null and unicode text."
+              },
+              "status": "Unprocessable Entity",
+              "code": 422,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json; charset=utf-8"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"error\": \"validation_failed\",\n  \"fields\": {\n    \"title\": \"Title is required\"\n  }\n}",
+              "id": "9455aed6-e684-5cee-ae4e-bb9c64f88c37"
+            }
+          ],
+          "id": "b3777855-123e-5659-aef9-50009a4108eb"
+        },
+        {
+          "name": "Import an article (XML)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "const echo = pm.response.json();",
+                  "pm.test(\"XML body is received\", function () {",
+                  "    pm.expect(JSON.stringify(echo.data)).to.include(\"Harbour walks\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/xml"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<article>\n  <title>Harbour walks</title>\n  <category>travel</category>\n</article>",
+              "options": {
+                "raw": {
+                  "language": "xml"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/post",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "post"
+              ]
+            },
+            "description": "Imports an article from a legacy CMS as XML."
+          },
+          "response": [
+            {
+              "name": "Imported",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/xml"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<article>\n  <title>Harbour walks</title>\n  <category>travel</category>\n</article>",
+                  "options": {
+                    "raw": {
+                      "language": "xml"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/post",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "post"
+                  ]
+                },
+                "description": "Imports an article from a legacy CMS as XML."
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "xml",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/xml"
+                }
+              ],
+              "cookie": [],
+              "body": "<?xml version=\"1.0\"?>\n<result><status>imported</status></result>",
+              "id": "67bbf97f-3ddc-52cf-a7e4-0c8696cd3b96"
+            }
+          ],
+          "id": "d620932f-cbcb-5e8c-a549-5f7d0797344d"
+        },
+        {
+          "name": "Preview an article (HTML)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "const echo = pm.response.json();"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "text/html"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "<article>\n  <h1>Harbour walks</h1>\n  <p>Start at the old pier.</p>\n</article>",
+              "options": {
+                "raw": {
+                  "language": "html"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/post",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "post"
+              ]
+            },
+            "description": "Sends an HTML fragment for preview rendering."
+          },
+          "response": [],
+          "id": "b2ac2c3b-f688-5ba6-ab34-35fb93598a7a"
+        },
+        {
+          "name": "Replace an article",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "const echo = pm.response.json();"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"72 hours in Kolkata\",\n  \"published\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/put?id={{articleId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "put"
+              ],
+              "query": [
+                {
+                  "key": "id",
+                  "value": "{{articleId}}",
+                  "description": "Article ID"
+                }
+              ]
+            },
+            "description": "Replaces the whole article."
+          },
+          "response": [],
+          "id": "a61e906c-96c3-5c45-ae76-f2453b8feb88"
+        },
+        {
+          "name": "Publish an article",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "const echo = pm.response.json();"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"published\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/patch?id={{articleId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "patch"
+              ],
+              "query": [
+                {
+                  "key": "id",
+                  "value": "{{articleId}}",
+                  "description": "Article ID"
+                }
+              ]
+            },
+            "description": "Changes only the published flag."
+          },
+          "response": [],
+          "id": "2ee5a8b7-0713-50ad-aadf-6d8da77736d9"
+        },
+        {
+          "name": "Delete an article",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "const echo = pm.response.json();"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/delete?id={{articleId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "delete"
+              ],
+              "query": [
+                {
+                  "key": "id",
+                  "value": "{{articleId}}",
+                  "description": "Article ID"
+                }
+              ]
+            },
+            "description": "Deletes an article. It has no body."
+          },
+          "response": [],
+          "id": "d73c8317-dcfb-5dd7-a837-af63b934d33d"
+        }
+      ],
+      "id": "cbab86dd-736b-5b4c-a16a-d747884c03e2"
+    },
+    {
+      "name": "Media",
+      "description": "Images, documents and other files.",
+      "item": [
+        {
+          "name": "Upload a press kit (form-data)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "const echo = pm.response.json();",
+                  "pm.test(\"Text fields are received\", function () {",
+                  "    pm.expect(echo.form.caption).to.eql(\"Spring press kit\");",
+                  "    pm.expect(echo.form).to.not.have.property(\"internalNote\");",
+                  "});",
+                  "pm.test(\"The file is received\", function () {",
+                  "    pm.expect(Object.keys(echo.files)).to.have.lengthOf(1);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "caption",
+                  "value": "Spring press kit",
+                  "type": "text",
+                  "description": "Text shown under the download"
+                },
+                {
+                  "key": "metadata",
+                  "value": "{\"license\":\"CC-BY-4.0\"}",
+                  "type": "text",
+                  "contentType": "application/json"
+                },
+                {
+                  "key": "internalNote",
+                  "value": "not sent",
+                  "type": "text",
+                  "disabled": true
+                },
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": "sample-files/press-kit.txt",
+                  "description": "File to upload"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/post",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "post"
+              ]
+            },
+            "description": "Multipart upload with text fields and one file. The file is `sample-files/press-kit.txt`. In Newman, pass `--working-dir` so it can be found."
+          },
+          "response": [],
+          "id": "59b47353-519a-5375-a1d4-ec8d0bbeb242"
+        },
+        {
+          "name": "Upload a raw file (binary)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "const echo = pm.response.json();"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/octet-stream"
+              }
+            ],
+            "body": {
+              "mode": "file",
+              "file": {
+                "src": "sample-files/press-kit.txt"
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/post",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "post"
+              ]
+            },
+            "description": "Sends a file as the entire request body."
+          },
+          "response": [],
+          "id": "a5af62c5-234e-5532-a4b4-08cd2b263121"
+        },
+        {
+          "name": "Get media headers only",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test(\"HEAD has no body\", function () {",
+                  "    pm.expect(pm.response.text()).to.eql(\"\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "HEAD",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/get",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "get"
+              ]
+            },
+            "description": "Checks that a media record exists without downloading it."
+          },
+          "response": [],
+          "id": "f32dc860-7c42-5c24-ab84-c0d835bfa0cf"
+        }
+      ],
+      "id": "c0c37aa6-bbad-5f86-a300-286240037cd4"
+    },
+    {
+      "name": "Newsletter",
+      "description": "Reader subscriptions and mailings.",
+      "item": [
+        {
+          "name": "Subscribe a reader (urlencoded)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "const echo = pm.response.json();",
+                  "pm.test(\"Form fields are received\", function () {",
+                  "    pm.expect(echo.form.email).to.eql(\"reader@example.com\");",
+                  "    pm.expect(echo.form).to.not.have.property(\"referrer\");",
+                  "});",
+                  "pm.test(\"No API key is sent\", function () {",
+                  "    pm.expect(echo.headers).to.not.have.property(\"x-api-key\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "email",
+                  "value": "reader@example.com",
+                  "type": "text",
+                  "description": "Subscriber email"
+                },
+                {
+                  "key": "topics",
+                  "value": "travel,food",
+                  "type": "text"
+                },
+                {
+                  "key": "consent",
+                  "value": "true",
+                  "type": "text"
+                },
+                {
+                  "key": "referrer",
+                  "value": "campaign-1",
+                  "type": "text",
+                  "description": "Optional",
+                  "disabled": true
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/post",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "post"
+              ]
+            },
+            "description": "Public sign-up form. It overrides the collection auth with No Auth."
+          },
+          "response": [],
+          "id": "14b1c099-a02d-5949-a678-6e97b2f3da64"
+        },
+        {
+          "name": "Send a plain-text issue",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "const echo = pm.response.json();"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "text/plain"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "Hello readers,\n\nThis week: harbour walks.\n",
+              "options": {
+                "raw": {
+                  "language": "text"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/post",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "post"
+              ]
+            },
+            "description": "Sends a newsletter issue as plain text."
+          },
+          "response": [],
+          "id": "e4205328-a69a-5688-a1c7-c322af385064"
+        },
+        {
+          "name": "Save a tracking snippet (JavaScript)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "const echo = pm.response.json();"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/javascript"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "console.log(\"newsletter opened\");",
+              "options": {
+                "raw": {
+                  "language": "javascript"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/post",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "post"
+              ]
+            },
+            "description": "Stores a small JavaScript snippet as raw text."
+          },
+          "response": [],
+          "id": "08c94837-d5f9-5c88-a118-9622bc4f244e"
+        }
+      ],
+      "id": "921ea13a-6aa0-5da0-a846-f52725bdc550"
+    },
+    {
+      "name": "Reference data",
+      "item": [
+        {
+          "name": "Find a contributor country (GraphQL)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test(\"Country is returned\", function () {",
+                  "    pm.expect(pm.response.json().data.country.name).to.eql(\"India\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "graphql",
+              "graphql": {
+                "query": "query Country($code: ID!) {\n  country(code: $code) {\n    name\n    capital\n    currency\n  }\n}",
+                "variables": "{\n  \"code\": \"IN\"\n}"
+              }
+            },
+            "url": {
+              "raw": "https://countries.trevorblades.com/",
+              "protocol": "https",
+              "host": [
+                "countries",
+                "trevorblades",
+                "com"
+              ],
+              "path": [
+                ""
+              ]
+            },
+            "description": "GraphQL query with variables, used to fill in a contributor's country."
+          },
+          "response": [
+            {
+              "name": "India",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "auth": {
+                  "type": "noauth"
+                },
+                "body": {
+                  "mode": "graphql",
+                  "graphql": {
+                    "query": "query Country($code: ID!) {\n  country(code: $code) {\n    name\n    capital\n    currency\n  }\n}",
+                    "variables": "{\n  \"code\": \"IN\"\n}"
+                  }
+                },
+                "url": {
+                  "raw": "https://countries.trevorblades.com/",
+                  "protocol": "https",
+                  "host": [
+                    "countries",
+                    "trevorblades",
+                    "com"
+                  ],
+                  "path": [
+                    ""
+                  ]
+                },
+                "description": "GraphQL query with variables, used to fill in a contributor's country."
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json; charset=utf-8"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"data\": {\n    \"country\": {\n      \"name\": \"India\",\n      \"capital\": \"New Delhi\",\n      \"currency\": \"INR\"\n    }\n  }\n}",
+              "id": "bebe32c8-593c-5d79-aeaf-a0593c80a012"
+            }
+          ],
+          "id": "57bfb84d-5e0a-5242-ad80-3b6aee474849"
+        }
+      ],
+      "id": "62502f85-9546-556c-ab69-c1016cafe8a3"
+    },
+    {
+      "name": "Editor tools",
+      "description": "Staff-only endpoints that use Basic auth.",
+      "item": [
+        {
+          "name": "Check editor login",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test(\"Editor is authenticated\", function () {",
+                  "    pm.expect(pm.response.json().authenticated).to.eql(true);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/basic-auth",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "basic-auth"
+              ]
+            },
+            "description": "Inherits Basic auth from this folder, not the API key from the collection."
+          },
+          "response": [],
+          "id": "2120f955-970e-5fff-a0f4-e8e532e06216"
+        },
+        {
+          "name": "Check editor login with a wrong password",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status code is 401\", function () {",
+                  "    pm.response.to.have.status(401);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "postman",
+                  "type": "string"
+                },
+                {
+                  "key": "password",
+                  "value": "wrong-password",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/basic-auth",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "basic-auth"
+              ]
+            },
+            "description": "Expected error: returns 401."
+          },
+          "response": [],
+          "id": "e085b6d0-4f22-5e1f-a55b-a05fa7476aa4"
+        },
+        {
+          "name": "Export articles with a key in the query",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "const echo = pm.response.json();",
+                  "pm.test(\"API key is in the query string\", function () {",
+                  "    pm.expect(echo.args.api_key).to.eql(pm.collectionVariables.get(\"apiKey\"));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "apikey",
+              "apikey": [
+                {
+                  "key": "key",
+                  "value": "api_key",
+                  "type": "string"
+                },
+                {
+                  "key": "value",
+                  "value": "{{apiKey}}",
+                  "type": "string"
+                },
+                {
+                  "key": "in",
+                  "value": "query",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/get?format=csv",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "get"
+              ],
+              "query": [
+                {
+                  "key": "format",
+                  "value": "csv",
+                  "description": "Export format"
+                }
+              ]
+            },
+            "description": "Overrides the folder auth with an API key sent as a query parameter."
+          },
+          "response": [],
+          "id": "1fb980c1-7dc2-576b-a0fd-4aa9f4bb61a8"
+        }
+      ],
+      "auth": {
+        "type": "basic",
+        "basic": [
+          {
+            "key": "username",
+            "value": "{{editorUser}}",
+            "type": "string"
+          },
+          {
+            "key": "password",
+            "value": "{{editorPassword}}",
+            "type": "string"
+          }
+        ]
+      },
+      "id": "1537dc3f-a3c9-50d1-a0e9-06f10350b9ff"
+    }
+  ],
+  "auth": {
+    "type": "apikey",
+    "apikey": [
+      {
+        "key": "key",
+        "value": "X-API-Key",
+        "type": "string"
+      },
+      {
+        "key": "value",
+        "value": "{{apiKey}}",
+        "type": "string"
+      },
+      {
+        "key": "in",
+        "value": "header",
+        "type": "string"
+      }
+    ]
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "https://postman-echo.com",
+      "type": "string"
+    },
+    {
+      "key": "apiKey",
+      "value": "fake-api-key-for-testing",
+      "type": "string"
+    },
+    {
+      "key": "editorUser",
+      "value": "postman",
+      "type": "string",
+      "description": "Published Postman Echo demo user"
+    },
+    {
+      "key": "editorPassword",
+      "value": "password",
+      "type": "string",
+      "description": "Published Postman Echo demo password"
+    },
+    {
+      "key": "articleId",
+      "value": "501",
+      "type": "string"
+    }
+  ]
+}

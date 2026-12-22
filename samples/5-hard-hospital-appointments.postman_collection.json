@@ -1,0 +1,1015 @@
+{
+  "info": {
+    "_postman_id": "22831ad9-2381-571b-a27a-a74e57159d2b",
+    "name": "Hospital Appointments API (Scripted Workflow)",
+    "description": "Books a hospital appointment from start to finish. This collection tests the runner: scripts at collection, folder and request level, values passed between requests, a polling loop, a skipped request, a branch, request signing, cookies, dynamic variables and cleanup.\n\nRun the **whole collection in order**. The collection holds 16 requests and a full run sends 17: two are never sent, one is polled three times, and one extra request comes from a script.\n\nAll patients are invented. The backends are Postman Echo and httpbin.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "1. Setup",
+      "item": [
+        {
+          "name": "Start the workflow",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "[\"patientId\", \"appointmentId\", \"slotId\"].forEach(function (name) {",
+                  "    pm.collectionVariables.unset(name);",
+                  "});",
+                  "pm.collectionVariables.set(\"pollCount\", 0);",
+                  "pm.sendRequest(pm.collectionVariables.get(\"echoUrl\") + \"/get?clinic=north\", function (error, response) {",
+                  "    if (error) {",
+                  "        console.error(error);",
+                  "        return;",
+                  "    }",
+                  "    pm.collectionVariables.set(\"clinic\", response.json().args.clinic);",
+                  "});"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"Value from pm.sendRequest is available\", function () {",
+                  "    pm.expect(pm.collectionVariables.get(\"clinic\")).to.eql(\"north\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{echoUrl}}/get",
+              "host": [
+                "{{echoUrl}}"
+              ],
+              "path": [
+                "get"
+              ]
+            },
+            "description": "Resets the workflow variables and sends an extra request from a script with `pm.sendRequest`."
+          },
+          "response": [],
+          "id": "cf1f920b-2be0-59fc-a162-598104e0b7c6"
+        }
+      ],
+      "id": "9a065f71-2a26-54a7-a659-25bcd9393e73"
+    },
+    {
+      "name": "2. Patients",
+      "description": "Patient registration. The folder has its own pre-request and test scripts.",
+      "item": [
+        {
+          "name": "Register a patient",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "const patient = pm.response.json().json;",
+                  "pm.test(\"Patient matches the expected schema\", function () {",
+                  "    pm.expect(patient).to.be.jsonSchema({",
+                  "        type: \"object\",",
+                  "        required: [\"externalId\", \"firstName\", \"lastName\", \"priority\"],",
+                  "        properties: {",
+                  "            externalId: { type: \"string\", minLength: 36 },",
+                  "            firstName: { type: \"string\" },",
+                  "            lastName: { type: \"string\" },",
+                  "            priority: { type: \"integer\" }",
+                  "        }",
+                  "    });",
+                  "});",
+                  "pm.collectionVariables.set(\"patientId\", patient.externalId);",
+                  "pm.collectionVariables.set(\"patient\", JSON.stringify(patient));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"externalId\": \"{{$guid}}\",\n  \"firstName\": \"{{$randomFirstName}}\",\n  \"lastName\": \"{{$randomLastName}}\",\n  \"registeredAt\": \"{{$isoTimestamp}}\",\n  \"priority\": {{$randomInt}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/v1/patients",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "patients"
+              ]
+            },
+            "description": "Registers a patient using generated names and IDs."
+          },
+          "response": [
+            {
+              "name": "Registered",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"externalId\": \"{{$guid}}\",\n  \"firstName\": \"{{$randomFirstName}}\",\n  \"lastName\": \"{{$randomLastName}}\",\n  \"registeredAt\": \"{{$isoTimestamp}}\",\n  \"priority\": {{$randomInt}}\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/v1/patients",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "patients"
+                  ]
+                },
+                "description": "Registers a patient using generated names and IDs."
+              },
+              "status": "Created",
+              "code": 201,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json; charset=utf-8"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"id\": \"00000000-0000-4000-8000-000000000001\",\n  \"firstName\": \"Test\",\n  \"lastName\": \"Patient\"\n}",
+              "id": "919f8ce6-3a0a-5950-afcd-f41ba699d007"
+            }
+          ],
+          "id": "34fac65e-800f-561c-ad6a-3f542d3c2eb4"
+        },
+        {
+          "name": "Get the patient",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"URL holds the new patient ID\", function () {",
+                  "    pm.expect(pm.response.json().url).to.include(pm.collectionVariables.get(\"patientId\"));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/v1/patients/:patientId",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "patients",
+                ":patientId"
+              ],
+              "variable": [
+                {
+                  "key": "patientId",
+                  "value": "{{patientId}}",
+                  "description": "Saved by Register a patient"
+                }
+              ]
+            },
+            "description": "Reads back the patient registered in the previous step."
+          },
+          "response": [],
+          "id": "59999431-2ef1-5571-a8a1-9ab22ea7ca07"
+        },
+        {
+          "name": "Update insurance details",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const saved = JSON.parse(pm.collectionVariables.get(\"patient\"));",
+                  "pm.variables.set(\"insuranceBody\", JSON.stringify({",
+                  "    holder: saved.firstName + \" \" + saved.lastName,",
+                  "    policy: \"FAKE-POLICY-1\"",
+                  "}));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"Generated body is sent\", function () {",
+                  "    pm.expect(pm.response.json().json.policy).to.eql(\"FAKE-POLICY-1\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{{insuranceBody}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/v1/patients/{{patientId}}/insurance",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "patients",
+                "{{patientId}}",
+                "insurance"
+              ]
+            },
+            "description": "The request body is built entirely by the pre-request script."
+          },
+          "response": [],
+          "id": "0dea1141-6b3a-5cff-ad2a-43ba44fe4ef4"
+        }
+      ],
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.variables.set(\"folderTag\", \"patients\");"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Folder test script runs\", function () {",
+              "    pm.expect(pm.variables.get(\"folderTag\")).to.eql(\"patients\");",
+              "});"
+            ]
+          }
+        }
+      ],
+      "id": "33274e6b-90b1-57b5-a171-5150d9fe40f7"
+    },
+    {
+      "name": "3. Booking",
+      "description": "Slot search, booking, polling and confirmation.",
+      "item": [
+        {
+          "name": "Find free slots",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "const free = pm.response.json().json.slots",
+                  "    .filter(function (slot) { return slot.free; })",
+                  "    .sort(function (a, b) { return a.start.localeCompare(b.start); });",
+                  "pm.test(\"Earliest free slot is chosen\", function () {",
+                  "    pm.expect(free[0].id).to.eql(\"slot-c\");",
+                  "});",
+                  "pm.collectionVariables.set(\"slotId\", free[0].id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"department\": \"cardiology\",\n  \"slots\": [\n    {\n      \"id\": \"slot-b\",\n      \"start\": \"2027-02-02T10:00:00Z\",\n      \"free\": true\n    },\n    {\n      \"id\": \"slot-a\",\n      \"start\": \"2027-02-01T09:00:00Z\",\n      \"free\": false\n    },\n    {\n      \"id\": \"slot-c\",\n      \"start\": \"2027-02-01T15:00:00Z\",\n      \"free\": true\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/v2/slots/search",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v2",
+                "slots",
+                "search"
+              ]
+            },
+            "description": "Finds free slots and saves the earliest one."
+          },
+          "response": [],
+          "id": "4fe91d98-7ed2-5cf0-a79c-4ad1ef5d971e"
+        },
+        {
+          "name": "Book an appointment",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "const booking = pm.response.json().json;",
+                  "pm.test(\"Booking joins values from three earlier steps\", function () {",
+                  "    pm.expect(booking.patientId).to.eql(pm.collectionVariables.get(\"patientId\"));",
+                  "    pm.expect(booking.slotId).to.eql(\"slot-c\");",
+                  "    pm.expect(booking.clinic).to.eql(\"north\");",
+                  "});",
+                  "pm.collectionVariables.set(\"appointmentId\", \"apt-\" + Date.now());"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"patientId\": \"{{patientId}}\",\n  \"slotId\": \"{{slotId}}\",\n  \"clinic\": \"{{clinic}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/v2/appointments",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v2",
+                "appointments"
+              ]
+            },
+            "description": "Books the saved slot for the saved patient."
+          },
+          "response": [],
+          "id": "58848c91-22a3-50be-abbb-9d3aa6971231"
+        },
+        {
+          "name": "Poll until confirmed",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set(\"pollCount\", Number(pm.collectionVariables.get(\"pollCount\")) + 1);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "const attempt = Number(pm.response.json().args.attempt);",
+                  "pm.test(\"Attempt \" + attempt + \" is within the limit\", function () {",
+                  "    pm.expect(attempt).to.be.within(1, 3);",
+                  "});",
+                  "if (attempt < 3) {",
+                  "    pm.execution.setNextRequest(pm.info.requestName);",
+                  "} else {",
+                  "    pm.execution.setNextRequest(\"Send a confirmation\");",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/v2/appointments/{{appointmentId}}/status?attempt={{pollCount}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v2",
+                "appointments",
+                "{{appointmentId}}",
+                "status"
+              ],
+              "query": [
+                {
+                  "key": "attempt",
+                  "value": "{{pollCount}}",
+                  "description": "Current polling attempt"
+                }
+              ]
+            },
+            "description": "Runs three times. The test script uses `setNextRequest` to repeat this request until the third attempt."
+          },
+          "response": [],
+          "id": "c934b6d3-38a2-5f7e-a296-9d3004ffefec"
+        },
+        {
+          "name": "Escalate to the front desk",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"This request should have been jumped over\", function () {",
+                  "    pm.expect.fail(\"setNextRequest did not work\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"not confirmed in time\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/v2/appointments/{{appointmentId}}/escalate",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v2",
+                "appointments",
+                "{{appointmentId}}",
+                "escalate"
+              ]
+            },
+            "description": "Never sent in a full run: the previous request jumps past it."
+          },
+          "response": [],
+          "id": "b3ecc52e-0022-5e93-a3d1-483a4423dac5"
+        },
+        {
+          "name": "Send a confirmation",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const hmacSha256 = require(\"crypto-js\").HmacSHA256;",
+                  "const signedAt = String(Date.now());",
+                  "const body = pm.variables.replaceIn(pm.request.body.raw);",
+                  "pm.variables.set(\"signedAt\", signedAt);",
+                  "pm.variables.set(\"signature\", hmacSha256(signedAt + body, pm.collectionVariables.get(\"signingSecret\")).toString());"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "const hmacSha256 = require(\"crypto-js\").HmacSHA256;",
+                  "const received = pm.response.json();",
+                  "pm.test(\"Signature matches the body that was sent\", function () {",
+                  "    const expected = hmacSha256(received.headers[\"X-Timestamp\"] + received.data, pm.collectionVariables.get(\"signingSecret\")).toString();",
+                  "    pm.expect(received.headers[\"X-Signature\"]).to.eql(expected);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Timestamp",
+                "value": "{{signedAt}}"
+              },
+              {
+                "key": "X-Signature",
+                "value": "{{signature}}",
+                "description": "HMAC-SHA256 of timestamp and body"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"appointmentId\": \"{{appointmentId}}\",\n  \"channel\": \"sms\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/v2/notifications",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v2",
+                "notifications"
+              ]
+            },
+            "description": "Sends a confirmation message signed with HMAC-SHA256."
+          },
+          "response": [],
+          "id": "69809c0f-2607-5685-a368-4410e0e77ef7"
+        }
+      ],
+      "id": "bcb36224-7063-58a0-ad8f-d7ec4f197e2f"
+    },
+    {
+      "name": "4. Runner features",
+      "item": [
+        {
+          "name": "Send a paper letter",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.collectionVariables.get(\"sendLetters\") !== \"true\") {",
+                  "    pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"template\": \"confirmation\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/v2/letters",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v2",
+                "letters"
+              ]
+            },
+            "description": "Never sent: the pre-request script skips it because `sendLetters` is false."
+          },
+          "response": [],
+          "id": "888376ee-6ef7-5a72-ad88-6e5ea8b5f429"
+        },
+        {
+          "name": "Start a cookie session",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"Cookie is stored\", function () {",
+                  "    pm.expect(pm.response.json().cookies.clinicSession).to.eql(\"fake-session-1\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{echoUrl}}/cookies/set?clinicSession=fake-session-1",
+              "host": [
+                "{{echoUrl}}"
+              ],
+              "path": [
+                "cookies",
+                "set"
+              ],
+              "query": [
+                {
+                  "key": "clinicSession",
+                  "value": "fake-session-1"
+                }
+              ]
+            },
+            "description": "Sets a cookie and follows the redirect."
+          },
+          "response": [],
+          "id": "bee264f9-9585-5dde-a741-73f4a108d09a"
+        },
+        {
+          "name": "Use the cookie session",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"Cookie is sent back\", function () {",
+                  "    pm.expect(pm.response.json().cookies.clinicSession).to.eql(\"fake-session-1\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{echoUrl}}/cookies",
+              "host": [
+                "{{echoUrl}}"
+              ],
+              "path": [
+                "cookies"
+              ]
+            },
+            "description": "The cookie from the previous request is sent automatically."
+          },
+          "response": [],
+          "id": "43bd2bc6-4ece-521d-a658-449a5806f3a0"
+        },
+        {
+          "name": "Check variable precedence",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.variables.set(\"region\", \"local-value\");"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "const args = pm.response.json().args;",
+                  "pm.test(\"Local value wins over the collection value\", function () {",
+                  "    pm.expect(args.region).to.eql(\"local-value\");",
+                  "    pm.expect(pm.collectionVariables.get(\"region\")).to.eql(\"collection-value\");",
+                  "});",
+                  "pm.test(\"Nested variable is resolved\", function () {",
+                  "    pm.expect(args.nested).to.eql(\"Hello from Example Hospital\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{echoUrl}}/get?region={{region}}&nested={{greeting}}",
+              "host": [
+                "{{echoUrl}}"
+              ],
+              "path": [
+                "get"
+              ],
+              "query": [
+                {
+                  "key": "region",
+                  "value": "{{region}}"
+                },
+                {
+                  "key": "nested",
+                  "value": "{{greeting}}"
+                }
+              ]
+            },
+            "description": "A local variable wins over a collection variable of the same name. `greeting` contains another variable."
+          },
+          "response": [],
+          "id": "4cc85765-2fe8-5918-a567-4b4aaff21277"
+        },
+        {
+          "name": "Read iteration data",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "const ward = pm.iterationData.get(\"ward\") || pm.collectionVariables.get(\"ward\");",
+                  "pm.test(\"Ward is \" + ward, function () {",
+                  "    pm.expect(pm.response.json().args.ward).to.eql(ward);",
+                  "});",
+                  "pm.test.skip(\"Optional: ward capacity is checked\", function () {});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{echoUrl}}/get?ward={{ward}}",
+              "host": [
+                "{{echoUrl}}"
+              ],
+              "path": [
+                "get"
+              ],
+              "query": [
+                {
+                  "key": "ward",
+                  "value": "{{ward}}"
+                }
+              ]
+            },
+            "description": "Uses `ward` from a Newman data file if there is one, otherwise the collection value."
+          },
+          "response": [],
+          "id": "4e591ec8-2264-5e50-a393-ea2634d916a4"
+        },
+        {
+          "name": "Run legacy scripts",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "tests[\"Status code is 200\"] = responseCode.code === 200;",
+                  "tests[\"Body has a url\"] = JSON.parse(responseBody).url !== undefined;"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{echoUrl}}/get",
+              "host": [
+                "{{echoUrl}}"
+              ],
+              "path": [
+                "get"
+              ]
+            },
+            "description": "Uses the old `tests[...]` and `responseBody` syntax found in older collections."
+          },
+          "response": [],
+          "id": "61dfe689-3d11-5b97-aff2-2ca71bca307f"
+        }
+      ],
+      "id": "12fb0080-b1c8-5109-a96d-b198e763db24"
+    },
+    {
+      "name": "5. Cleanup",
+      "item": [
+        {
+          "name": "Cancel the appointment",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "[\"patientId\", \"patient\", \"appointmentId\", \"slotId\", \"clinic\"].forEach(function (name) {",
+                  "    pm.collectionVariables.unset(name);",
+                  "});",
+                  "pm.test(\"Workflow variables are cleared\", function () {",
+                  "    pm.expect(pm.collectionVariables.has(\"appointmentId\")).to.eql(false);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/v2/appointments/{{appointmentId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v2",
+                "appointments",
+                "{{appointmentId}}"
+              ]
+            },
+            "description": "Cancels the appointment and clears the workflow variables."
+          },
+          "response": [],
+          "id": "00295613-2694-5fb1-aaf2-fe41afe08f46"
+        }
+      ],
+      "id": "16484e81-5def-55a7-af22-4b3fe4733d83"
+    }
+  ],
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// Runs before every request in the collection.",
+          "pm.variables.set(\"correlationId\", pm.variables.replaceIn(\"{{$guid}}\"));",
+          "pm.request.headers.upsert({ key: \"X-Correlation-Id\", value: pm.variables.get(\"correlationId\") });"
+        ]
+      }
+    },
+    {
+      "listen": "test",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// Runs after every request in the collection.",
+          "pm.test(\"Response arrives within 15 seconds\", function () {",
+          "    pm.expect(pm.response.responseTime).to.be.below(15000);",
+          "});"
+        ]
+      }
+    }
+  ],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "https://httpbin.org/anything",
+      "type": "string"
+    },
+    {
+      "key": "echoUrl",
+      "value": "https://postman-echo.com",
+      "type": "string"
+    },
+    {
+      "key": "signingSecret",
+      "value": "fake-signing-secret",
+      "type": "string"
+    },
+    {
+      "key": "sendLetters",
+      "value": "false",
+      "type": "string"
+    },
+    {
+      "key": "pollCount",
+      "value": "0",
+      "type": "string"
+    },
+    {
+      "key": "region",
+      "value": "collection-value",
+      "type": "string"
+    },
+    {
+      "key": "hospitalName",
+      "value": "Example Hospital",
+      "type": "string"
+    },
+    {
+      "key": "greeting",
+      "value": "Hello from {{hospitalName}}",
+      "type": "string",
+      "description": "Contains another variable"
+    },
+    {
+      "key": "ward",
+      "value": "A1",
+      "type": "string"
+    },
+    {
+      "key": "oldBaseUrl",
+      "value": "https://old.example.com",
+      "type": "string",
+      "description": "Disabled variable",
+      "disabled": true
+    }
+  ]
+}

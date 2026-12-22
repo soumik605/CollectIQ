@@ -1,0 +1,1051 @@
+{
+  "info": {
+    "_postman_id": "b24e5a57-3325-59d8-a63d-e110ebb431e0",
+    "name": "Online Store API",
+    "description": "Product catalogue, shopping carts and customer login for an online store.\n\nThe collection uses **Bearer** auth. Run **Customer login** first: its test script saves the access token that later requests inherit. The backend is the public DummyJSON service, so created and changed records are returned but not saved. The login is DummyJSON's published demo account.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Authentication",
+      "description": "Login, token refresh and the current customer.",
+      "item": [
+        {
+          "name": "Customer login",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "const login = pm.response.json();",
+                  "pm.test(\"Tokens are returned\", function () {",
+                  "    pm.expect(login.accessToken).to.be.a(\"string\").and.not.empty;",
+                  "    pm.expect(login.refreshToken).to.be.a(\"string\").and.not.empty;",
+                  "});",
+                  "pm.collectionVariables.set(\"accessToken\", login.accessToken);",
+                  "pm.collectionVariables.set(\"refreshToken\", login.refreshToken);",
+                  "pm.collectionVariables.set(\"userId\", login.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{username}}\",\n  \"password\": \"{{password}}\",\n  \"expiresInMins\": 30\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "login"
+              ]
+            },
+            "description": "Exchanges a username and password for an access token and a refresh token. This request needs no token itself."
+          },
+          "response": [
+            {
+              "name": "Login succeeded",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "auth": {
+                  "type": "noauth"
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"username\": \"{{username}}\",\n  \"password\": \"{{password}}\",\n  \"expiresInMins\": 30\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "Exchanges a username and password for an access token and a refresh token. This request needs no token itself."
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json; charset=utf-8"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"id\": 1,\n  \"username\": \"emilys\",\n  \"email\": \"emily@example.com\",\n  \"accessToken\": \"<access-token>\",\n  \"refreshToken\": \"<refresh-token>\"\n}",
+              "id": "4ac2e0e1-92b9-5720-aabb-eababd7437b4"
+            },
+            {
+              "name": "Wrong password",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "auth": {
+                  "type": "noauth"
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"username\": \"{{username}}\",\n  \"password\": \"{{password}}\",\n  \"expiresInMins\": 30\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "Exchanges a username and password for an access token and a refresh token. This request needs no token itself."
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json; charset=utf-8"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"message\": \"Invalid credentials\"\n}",
+              "id": "9826a34a-c605-549a-a3fd-b14782d7b713"
+            }
+          ],
+          "id": "764bba05-b1bb-59a4-a8c6-f1c40a434e50"
+        },
+        {
+          "name": "Get my profile",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test(\"Profile belongs to the logged-in user\", function () {",
+                  "    pm.expect(pm.response.json().username).to.eql(pm.collectionVariables.get(\"username\"));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/auth/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "me"
+              ]
+            },
+            "description": "Returns the profile of the logged-in customer. Inherits the collection's Bearer token."
+          },
+          "response": [
+            {
+              "name": "Profile",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/auth/me",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "me"
+                  ]
+                },
+                "description": "Returns the profile of the logged-in customer. Inherits the collection's Bearer token."
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json; charset=utf-8"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"id\": 1,\n  \"firstName\": \"Emily\",\n  \"username\": \"emilys\"\n}",
+              "id": "dcdc4dca-149c-5bfe-a08f-f809c931ac87"
+            },
+            {
+              "name": "Token missing",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/auth/me",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "me"
+                  ]
+                },
+                "description": "Returns the profile of the logged-in customer. Inherits the collection's Bearer token."
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json; charset=utf-8"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"message\": \"Access Token is required\"\n}",
+              "id": "e5a5926b-e825-5e9d-afaf-1209937e18d7"
+            }
+          ],
+          "id": "79229788-639d-5f79-a3d6-0d9c7daf188f"
+        },
+        {
+          "name": "Refresh access token",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.collectionVariables.set(\"accessToken\", pm.response.json().accessToken);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"refreshToken\": \"{{refreshToken}}\",\n  \"expiresInMins\": 30\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/auth/refresh",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "refresh"
+              ]
+            },
+            "description": "Issues a new access token from a refresh token."
+          },
+          "response": [],
+          "id": "82a44340-26ca-552f-af8e-e8b41d78a35a"
+        }
+      ],
+      "id": "961730fa-7083-574c-a28c-fbd9c759f823"
+    },
+    {
+      "name": "Products",
+      "description": "Browse, search and manage the product catalogue.",
+      "item": [
+        {
+          "name": "List products",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "const page = pm.response.json();",
+                  "pm.test(\"Page size is respected\", function () {",
+                  "    pm.expect(page.products).to.have.lengthOf(Number(pm.variables.get(\"pageSize\")));",
+                  "});",
+                  "pm.collectionVariables.set(\"productId\", page.products[0].id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/products?limit={{pageSize}}&skip=0&sortBy=price&order=asc",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "products"
+              ],
+              "query": [
+                {
+                  "key": "limit",
+                  "value": "{{pageSize}}",
+                  "description": "Products per page"
+                },
+                {
+                  "key": "skip",
+                  "value": "0",
+                  "description": "Products to skip"
+                },
+                {
+                  "key": "sortBy",
+                  "value": "price",
+                  "description": "Field to sort by"
+                },
+                {
+                  "key": "order",
+                  "value": "asc",
+                  "description": "asc or desc"
+                },
+                {
+                  "key": "select",
+                  "value": "title,price,stock",
+                  "description": "Fields to return",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "Returns a page of products, sorted by price."
+          },
+          "response": [
+            {
+              "name": "First page",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/products?limit={{pageSize}}&skip=0&sortBy=price&order=asc",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "products"
+                  ],
+                  "query": [
+                    {
+                      "key": "limit",
+                      "value": "{{pageSize}}",
+                      "description": "Products per page"
+                    },
+                    {
+                      "key": "skip",
+                      "value": "0",
+                      "description": "Products to skip"
+                    },
+                    {
+                      "key": "sortBy",
+                      "value": "price",
+                      "description": "Field to sort by"
+                    },
+                    {
+                      "key": "order",
+                      "value": "asc",
+                      "description": "asc or desc"
+                    },
+                    {
+                      "key": "select",
+                      "value": "title,price,stock",
+                      "description": "Fields to return",
+                      "disabled": true
+                    }
+                  ]
+                },
+                "description": "Returns a page of products, sorted by price."
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json; charset=utf-8"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"products\": [\n    {\n      \"id\": 1,\n      \"title\": \"Red Lipstick\",\n      \"price\": 12.99,\n      \"stock\": 91\n    }\n  ],\n  \"total\": 194,\n  \"skip\": 0,\n  \"limit\": 1\n}",
+              "id": "8b07d893-fa26-5b76-a0db-fc4eae64f8d2"
+            }
+          ],
+          "id": "5c88c8de-11c4-5d23-a863-128eb0d5f37d"
+        },
+        {
+          "name": "Search products",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/products/search?q=phone",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "products",
+                "search"
+              ],
+              "query": [
+                {
+                  "key": "q",
+                  "value": "phone",
+                  "description": "Search term"
+                }
+              ]
+            },
+            "description": "Full-text product search."
+          },
+          "response": [],
+          "id": "10c393c1-be68-5dbd-afa9-0d45d13fb813"
+        },
+        {
+          "name": "Get product details",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test(\"The requested product is returned\", function () {",
+                  "    pm.expect(String(pm.response.json().id)).to.eql(String(pm.collectionVariables.get(\"productId\")));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/products/:productId",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "products",
+                ":productId"
+              ],
+              "variable": [
+                {
+                  "key": "productId",
+                  "value": "{{productId}}",
+                  "description": "Product ID, saved by List products"
+                }
+              ]
+            },
+            "description": "Returns price, stock, dimensions and reviews for one product."
+          },
+          "response": [],
+          "id": "66dace65-992e-5ccc-a80e-e55bb5100f77"
+        },
+        {
+          "name": "Get products in a category",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/products/category/:category",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "products",
+                "category",
+                ":category"
+              ],
+              "variable": [
+                {
+                  "key": "category",
+                  "value": "smartphones",
+                  "description": "Category slug"
+                }
+              ]
+            },
+            "description": "Lists products from a single category."
+          },
+          "response": [],
+          "id": "ee00ce56-ad44-5490-aa82-2bf1ea76ca65"
+        },
+        {
+          "name": "Product management",
+          "description": "Staff actions that change the catalogue.",
+          "item": [
+            {
+              "name": "Add a product",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status code is 201\", function () {",
+                      "    pm.response.to.have.status(201);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"title\": \"Trail Running Shoes\",\n  \"price\": 89.5,\n  \"stock\": 40,\n  \"category\": \"mens-shoes\",\n  \"tags\": [\n    \"running\",\n    \"outdoor\"\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/products/add",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "products",
+                    "add"
+                  ]
+                },
+                "description": "Adds a new product to the catalogue."
+              },
+              "response": [
+                {
+                  "name": "Product created",
+                  "originalRequest": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"title\": \"Trail Running Shoes\",\n  \"price\": 89.5,\n  \"stock\": 40,\n  \"category\": \"mens-shoes\",\n  \"tags\": [\n    \"running\",\n    \"outdoor\"\n  ]\n}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    },
+                    "url": {
+                      "raw": "{{baseUrl}}/products/add",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "products",
+                        "add"
+                      ]
+                    },
+                    "description": "Adds a new product to the catalogue."
+                  },
+                  "status": "Created",
+                  "code": 201,
+                  "_postman_previewlanguage": "json",
+                  "header": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json; charset=utf-8"
+                    }
+                  ],
+                  "cookie": [],
+                  "body": "{\n  \"id\": 195,\n  \"title\": \"Trail Running Shoes\",\n  \"price\": 89.5\n}",
+                  "id": "0291837f-1746-58fe-ad39-6f010b61886c"
+                }
+              ],
+              "id": "78cd3352-4617-5a58-a0d2-0fe9c9b96c15"
+            },
+            {
+              "name": "Update product price",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status code is 200\", function () {",
+                      "    pm.response.to.have.status(200);",
+                      "});",
+                      "",
+                      "pm.test(\"Price was changed\", function () {",
+                      "    pm.expect(pm.response.json().price).to.eql(79.99);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"price\": 79.99\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/products/:productId",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "products",
+                    ":productId"
+                  ],
+                  "variable": [
+                    {
+                      "key": "productId",
+                      "value": "{{productId}}",
+                      "description": "Product ID"
+                    }
+                  ]
+                },
+                "description": "Changes the price and leaves the other fields alone."
+              },
+              "response": [],
+              "id": "4c608d0b-531c-5be1-aaf6-e456f957fa8d"
+            },
+            {
+              "name": "Replace a product",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status code is 200\", function () {",
+                      "    pm.response.to.have.status(200);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"title\": \"Trail Running Shoes v2\",\n  \"stock\": 55\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/products/:productId",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "products",
+                    ":productId"
+                  ],
+                  "variable": [
+                    {
+                      "key": "productId",
+                      "value": "{{productId}}",
+                      "description": "Product ID"
+                    }
+                  ]
+                },
+                "description": "Updates the title and stock of a product."
+              },
+              "response": [],
+              "id": "f29a7297-4db3-50b6-ab17-d32cd1575b07"
+            },
+            {
+              "name": "Remove a product",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status code is 200\", function () {",
+                      "    pm.response.to.have.status(200);",
+                      "});",
+                      "",
+                      "pm.test(\"Product is flagged as deleted\", function () {",
+                      "    pm.expect(pm.response.json().isDeleted).to.eql(true);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/products/:productId",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "products",
+                    ":productId"
+                  ],
+                  "variable": [
+                    {
+                      "key": "productId",
+                      "value": "{{productId}}",
+                      "description": "Product ID"
+                    }
+                  ]
+                },
+                "description": "Removes a product from the catalogue."
+              },
+              "response": [],
+              "id": "e12ad00d-bb32-5031-a0e6-512375ad87a3"
+            }
+          ],
+          "id": "2c6735bc-ad33-5a6d-a17b-adfba93dc6ca"
+        }
+      ],
+      "id": "64c5805a-369a-5e44-a7de-852fb401e18d"
+    },
+    {
+      "name": "Carts",
+      "description": "Shopping carts and their contents.",
+      "item": [
+        {
+          "name": "Get carts for a customer",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/carts/user/:userId",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "carts",
+                "user",
+                ":userId"
+              ],
+              "variable": [
+                {
+                  "key": "userId",
+                  "value": "{{userId}}",
+                  "description": "Customer ID, saved by Customer login"
+                }
+              ]
+            },
+            "description": "Returns every cart that belongs to a customer."
+          },
+          "response": [],
+          "id": "261b9ea1-bbd6-51c0-a6a1-953917172674"
+        },
+        {
+          "name": "Create a cart",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status code is 201\", function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "",
+                  "pm.test(\"Cart holds two products\", function () {",
+                  "    pm.expect(pm.response.json().totalProducts).to.eql(2);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"userId\": {{userId}},\n  \"products\": [\n    { \"id\": {{productId}}, \"quantity\": 2 },\n    { \"id\": 50, \"quantity\": 1 }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/carts/add",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "carts",
+                "add"
+              ]
+            },
+            "description": "Creates a cart from a list of product IDs and quantities."
+          },
+          "response": [],
+          "id": "92f00bc4-03a8-544d-aeec-1b60c9f5ff91"
+        },
+        {
+          "name": "Get a cart that does not exist",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status code is 404\", function () {",
+                  "    pm.response.to.have.status(404);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/carts/999999",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "carts",
+                "999999"
+              ]
+            },
+            "description": "Expected error: returns 404 because there is no such cart."
+          },
+          "response": [
+            {
+              "name": "Cart not found",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/carts/999999",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "carts",
+                    "999999"
+                  ]
+                },
+                "description": "Expected error: returns 404 because there is no such cart."
+              },
+              "status": "Not Found",
+              "code": 404,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json; charset=utf-8"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"message\": \"Cart with id '999999' not found\"\n}",
+              "id": "4cf55b83-6d8e-591d-a611-c0c743f6c0be"
+            }
+          ],
+          "id": "6e9ba118-249c-5f02-aba2-6b6704417dec"
+        }
+      ],
+      "id": "49d48e7d-826f-5961-aa9a-81d16a2b65ce"
+    }
+  ],
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{accessToken}}",
+        "type": "string"
+      }
+    ]
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "https://dummyjson.com",
+      "type": "string"
+    },
+    {
+      "key": "username",
+      "value": "emilys",
+      "type": "string",
+      "description": "Published DummyJSON demo user"
+    },
+    {
+      "key": "password",
+      "value": "emilyspass",
+      "type": "string",
+      "description": "Published DummyJSON demo password"
+    },
+    {
+      "key": "pageSize",
+      "value": "5",
+      "type": "string"
+    },
+    {
+      "key": "accessToken",
+      "value": "",
+      "type": "string",
+      "description": "Set by Customer login"
+    },
+    {
+      "key": "refreshToken",
+      "value": "",
+      "type": "string",
+      "description": "Set by Customer login"
+    },
+    {
+      "key": "userId",
+      "value": "1",
+      "type": "string"
+    },
+    {
+      "key": "productId",
+      "value": "1",
+      "type": "string"
+    }
+  ]
+}

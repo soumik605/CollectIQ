@@ -1,0 +1,2191 @@
+{
+  "info": {
+    "_postman_id": "a69a5703-ab96-5ac5-a80d-6173f0bc7653",
+    "name": "Banking & Payments API",
+    "description": "Customers, accounts, cards and payments for a fictional bank, with three API versions side by side.\n\n| Area | Version | Auth |\n|---|---|---|\n| Customers | v1 (deprecated), v2 | Bearer, inherited from the collection |\n| Accounts | v1, v2 | API key header, inherited from the folder |\n| Cards | v2 | Basic, inherited from a nested folder |\n| International payments | v3 beta | Bearer |\n| Webhooks | v2 | None |\n\nThe backend is httpbin's `/anything`, which accepts any path and returns the request it received. Data is not saved, so every call returns 200 and the saved examples show the realistic responses.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Service health",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status code is 200\", function () {",
+              "    pm.response.to.have.status(200);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "auth": {
+          "type": "noauth"
+        },
+        "url": {
+          "raw": "https://httpbin.org/status/200",
+          "protocol": "https",
+          "host": [
+            "httpbin",
+            "org"
+          ],
+          "path": [
+            "status",
+            "200"
+          ]
+        },
+        "description": "Unversioned health check at the top level of the collection, outside any folder."
+      },
+      "response": [],
+      "id": "314ff6e1-667a-51ee-a628-f68472bb8ea8"
+    },
+    {
+      "name": "Authentication",
+      "description": "The whole folder is set to No Auth, overriding the collection.",
+      "item": [
+        {
+          "name": "Request an access token",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"Client ID is sent\", function () {",
+                  "    pm.expect(pm.response.json().form.client_id).to.eql(pm.collectionVariables.get(\"clientId\"));",
+                  "});",
+                  "// The echo service issues no token, so the script builds a fake one.",
+                  "pm.collectionVariables.set(\"accessToken\", \"fake-access-token-\" + Date.now());"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "grant_type",
+                  "value": "client_credentials",
+                  "type": "text"
+                },
+                {
+                  "key": "client_id",
+                  "value": "{{clientId}}",
+                  "type": "text"
+                },
+                {
+                  "key": "client_secret",
+                  "value": "{{clientSecret}}",
+                  "type": "text"
+                },
+                {
+                  "key": "scope",
+                  "value": "payments:write accounts:read",
+                  "type": "text",
+                  "description": "Space-separated scopes"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/v2/oauth/token",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v2",
+                "oauth",
+                "token"
+              ]
+            },
+            "description": "Client-credentials token request. The script saves a fake token for later requests."
+          },
+          "response": [
+            {
+              "name": "Token issued",
+              "originalRequest": {
+                "method": "POST",
+                "header": [],
+                "body": {
+                  "mode": "urlencoded",
+                  "urlencoded": [
+                    {
+                      "key": "grant_type",
+                      "value": "client_credentials",
+                      "type": "text"
+                    },
+                    {
+                      "key": "client_id",
+                      "value": "{{clientId}}",
+                      "type": "text"
+                    },
+                    {
+                      "key": "client_secret",
+                      "value": "{{clientSecret}}",
+                      "type": "text"
+                    },
+                    {
+                      "key": "scope",
+                      "value": "payments:write accounts:read",
+                      "type": "text",
+                      "description": "Space-separated scopes"
+                    }
+                  ]
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/v2/oauth/token",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v2",
+                    "oauth",
+                    "token"
+                  ]
+                },
+                "description": "Client-credentials token request. The script saves a fake token for later requests."
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json; charset=utf-8"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"access_token\": \"<access-token>\",\n  \"token_type\": \"Bearer\",\n  \"expires_in\": 3600\n}",
+              "id": "50c8e345-2f3d-5429-a769-a4bf377ce3d8"
+            },
+            {
+              "name": "Invalid client",
+              "originalRequest": {
+                "method": "POST",
+                "header": [],
+                "body": {
+                  "mode": "urlencoded",
+                  "urlencoded": [
+                    {
+                      "key": "grant_type",
+                      "value": "client_credentials",
+                      "type": "text"
+                    },
+                    {
+                      "key": "client_id",
+                      "value": "{{clientId}}",
+                      "type": "text"
+                    },
+                    {
+                      "key": "client_secret",
+                      "value": "{{clientSecret}}",
+                      "type": "text"
+                    },
+                    {
+                      "key": "scope",
+                      "value": "payments:write accounts:read",
+                      "type": "text",
+                      "description": "Space-separated scopes"
+                    }
+                  ]
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/v2/oauth/token",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v2",
+                    "oauth",
+                    "token"
+                  ]
+                },
+                "description": "Client-credentials token request. The script saves a fake token for later requests."
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json; charset=utf-8"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"error\": {\n    \"code\": \"invalid_client\",\n    \"message\": \"Client authentication failed\"\n  }\n}",
+              "id": "5c893cd6-01f6-52e5-a5f4-b996379bcdd3"
+            }
+          ],
+          "id": "44b98fae-acbf-53f3-a290-955f81dcfc59"
+        }
+      ],
+      "auth": {
+        "type": "noauth"
+      },
+      "id": "6d942ba5-4067-53f9-a23b-df59cd247d65"
+    },
+    {
+      "name": "Customers",
+      "description": "Customer onboarding and profile management.",
+      "item": [
+        {
+          "name": "v1 (deprecated)",
+          "description": "Old customer endpoints. Request names repeat in v2 on purpose.",
+          "item": [
+            {
+              "name": "List customers",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status code is 200\", function () {",
+                      "    pm.response.to.have.status(200);",
+                      "});",
+                      "pm.test(\"Bearer token is inherited from the collection\", function () {",
+                      "    pm.expect(pm.response.json().headers.Authorization).to.eql(\"Bearer \" + pm.collectionVariables.get(\"accessToken\"));",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/customers?page=1",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "customers"
+                  ],
+                  "query": [
+                    {
+                      "key": "page",
+                      "value": "1"
+                    }
+                  ]
+                },
+                "description": "**Deprecated.** Use the v2 endpoint of the same name."
+              },
+              "response": [],
+              "id": "201ff899-fdc1-59d8-a63a-fa67dff96c5e"
+            },
+            {
+              "name": "Get a customer",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status code is 200\", function () {",
+                      "    pm.response.to.have.status(200);",
+                      "});",
+                      "pm.test(\"Bearer token is inherited from the collection\", function () {",
+                      "    pm.expect(pm.response.json().headers.Authorization).to.eql(\"Bearer \" + pm.collectionVariables.get(\"accessToken\"));",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/customers/:customerId",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "customers",
+                    ":customerId"
+                  ],
+                  "variable": [
+                    {
+                      "key": "customerId",
+                      "value": "cus_1001",
+                      "description": "Customer ID"
+                    }
+                  ]
+                },
+                "description": "**Deprecated.** Returns the customer without address details."
+              },
+              "response": [],
+              "id": "af98bfa7-78e1-571f-a241-bc94275099de"
+            }
+          ],
+          "id": "a9ff05fe-283c-5b11-a8a9-f1ad13831c6a"
+        },
+        {
+          "name": "v2",
+          "item": [
+            {
+              "name": "Create a customer",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status code is 200\", function () {",
+                      "    pm.response.to.have.status(200);",
+                      "});",
+                      "pm.test(\"Bearer token is inherited from the collection\", function () {",
+                      "    pm.expect(pm.response.json().headers.Authorization).to.eql(\"Bearer \" + pm.collectionVariables.get(\"accessToken\"));",
+                      "});",
+                      "const customer = pm.response.json().json;",
+                      "pm.test(\"Dynamic email was filled in\", function () {",
+                      "    pm.expect(customer.email).to.match(/^[^{}\\s]+@example\\./);",
+                      "});",
+                      "pm.collectionVariables.set(\"customerId\", \"cus_\" + Date.now());"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"fullName\": \"Test Customer\",\n  \"email\": \"{{$randomExampleEmail}}\",\n  \"phone\": \"+10000000000\",\n  \"address\": {\n    \"line1\": \"1 Example Street\",\n    \"country\": \"GB\"\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/v2/customers",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v2",
+                    "customers"
+                  ]
+                },
+                "description": "Registers a customer. `fullName` and `email` are required; `phone` is optional."
+              },
+              "response": [
+                {
+                  "name": "Customer created",
+                  "originalRequest": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"fullName\": \"Test Customer\",\n  \"email\": \"{{$randomExampleEmail}}\",\n  \"phone\": \"+10000000000\",\n  \"address\": {\n    \"line1\": \"1 Example Street\",\n    \"country\": \"GB\"\n  }\n}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    },
+                    "url": {
+                      "raw": "{{baseUrl}}/v2/customers",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "v2",
+                        "customers"
+                      ]
+                    },
+                    "description": "Registers a customer. `fullName` and `email` are required; `phone` is optional."
+                  },
+                  "status": "Created",
+                  "code": 201,
+                  "_postman_previewlanguage": "json",
+                  "header": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json; charset=utf-8"
+                    },
+                    {
+                      "key": "Location",
+                      "value": "/v2/customers/cus_2001"
+                    }
+                  ],
+                  "cookie": [],
+                  "body": "{\n  \"id\": \"cus_2001\",\n  \"fullName\": \"Test Customer\",\n  \"status\": \"pending_verification\"\n}",
+                  "id": "62e986b4-2298-566f-a621-f9deccee2c20"
+                },
+                {
+                  "name": "Email already used",
+                  "originalRequest": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"fullName\": \"Test Customer\",\n  \"email\": \"{{$randomExampleEmail}}\",\n  \"phone\": \"+10000000000\",\n  \"address\": {\n    \"line1\": \"1 Example Street\",\n    \"country\": \"GB\"\n  }\n}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    },
+                    "url": {
+                      "raw": "{{baseUrl}}/v2/customers",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "v2",
+                        "customers"
+                      ]
+                    },
+                    "description": "Registers a customer. `fullName` and `email` are required; `phone` is optional."
+                  },
+                  "status": "Conflict",
+                  "code": 409,
+                  "_postman_previewlanguage": "json",
+                  "header": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json; charset=utf-8"
+                    }
+                  ],
+                  "cookie": [],
+                  "body": "{\n  \"error\": {\n    \"code\": \"email_taken\",\n    \"message\": \"A customer with this email already exists\"\n  }\n}",
+                  "id": "9f175def-4a24-53e3-afe0-05fe3502db98"
+                },
+                {
+                  "name": "Missing field",
+                  "originalRequest": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"fullName\": \"Test Customer\",\n  \"email\": \"{{$randomExampleEmail}}\",\n  \"phone\": \"+10000000000\",\n  \"address\": {\n    \"line1\": \"1 Example Street\",\n    \"country\": \"GB\"\n  }\n}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    },
+                    "url": {
+                      "raw": "{{baseUrl}}/v2/customers",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "v2",
+                        "customers"
+                      ]
+                    },
+                    "description": "Registers a customer. `fullName` and `email` are required; `phone` is optional."
+                  },
+                  "status": "Unprocessable Entity",
+                  "code": 422,
+                  "_postman_previewlanguage": "json",
+                  "header": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json; charset=utf-8"
+                    }
+                  ],
+                  "cookie": [],
+                  "body": "{\n  \"error\": {\n    \"code\": \"validation_failed\",\n    \"message\": \"fullName is required\"\n  }\n}",
+                  "id": "8db79686-75cc-56fa-adc5-e3d3d353c1fe"
+                }
+              ],
+              "id": "071d9ef3-e15a-59bb-a1cc-954ed4d8734f"
+            },
+            {
+              "name": "List customers",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status code is 200\", function () {",
+                      "    pm.response.to.have.status(200);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/v2/customers?limit=25&cursor=&status=active&createdAfter=2026-01-01T00:00:00Z",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v2",
+                    "customers"
+                  ],
+                  "query": [
+                    {
+                      "key": "limit",
+                      "value": "25",
+                      "description": "1 to 100"
+                    },
+                    {
+                      "key": "cursor",
+                      "value": "",
+                      "description": "Empty for the first page"
+                    },
+                    {
+                      "key": "status",
+                      "value": "active"
+                    },
+                    {
+                      "key": "createdAfter",
+                      "value": "2026-01-01T00:00:00Z",
+                      "description": "ISO 8601 date and time"
+                    }
+                  ]
+                },
+                "description": "Cursor-paginated customer list with filters."
+              },
+              "response": [],
+              "id": "7a67c34a-aadc-5682-a4c2-7585c33e2723"
+            },
+            {
+              "name": "Get a customer",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status code is 200\", function () {",
+                      "    pm.response.to.have.status(200);",
+                      "});",
+                      "pm.test(\"Customer ID comes from the earlier request\", function () {",
+                      "    pm.expect(pm.response.json().url).to.include(\"/v2/customers/\" + pm.collectionVariables.get(\"customerId\"));",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/v2/customers/:customerId?expand=address,accounts",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v2",
+                    "customers",
+                    ":customerId"
+                  ],
+                  "query": [
+                    {
+                      "key": "expand",
+                      "value": "address,accounts",
+                      "description": "Related objects to include"
+                    }
+                  ],
+                  "variable": [
+                    {
+                      "key": "customerId",
+                      "value": "{{customerId}}",
+                      "description": "Saved by Create a customer"
+                    }
+                  ]
+                },
+                "description": "Returns one customer with optional related objects."
+              },
+              "response": [],
+              "id": "47c3cc0c-032a-59d7-a64f-32e0df729253"
+            },
+            {
+              "name": "Replace a customer",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status code is 200\", function () {",
+                      "    pm.response.to.have.status(200);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"fullName\": \"Test Customer Renamed\",\n  \"email\": \"renamed@example.com\",\n  \"phone\": null\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/v2/customers/:customerId",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v2",
+                    "customers",
+                    ":customerId"
+                  ],
+                  "variable": [
+                    {
+                      "key": "customerId",
+                      "value": "{{customerId}}"
+                    }
+                  ]
+                },
+                "description": "Replaces the full customer record."
+              },
+              "response": [],
+              "id": "8fee809c-e52a-543a-aae5-e772943c858b"
+            },
+            {
+              "name": "Update contact details",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status code is 200\", function () {",
+                      "    pm.response.to.have.status(200);",
+                      "});",
+                      "pm.test(\"JSON Patch body is an array\", function () {",
+                      "    pm.expect(pm.response.json().json).to.be.an(\"array\");",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "If-Match",
+                    "value": "\"etag-123\"",
+                    "description": "Prevents overwriting a newer change"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "[\n  {\n    \"op\": \"replace\",\n    \"path\": \"/phone\",\n    \"value\": \"+10000000001\"\n  }\n]",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/v2/customers/:customerId",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v2",
+                    "customers",
+                    ":customerId"
+                  ],
+                  "variable": [
+                    {
+                      "key": "customerId",
+                      "value": "{{customerId}}"
+                    }
+                  ]
+                },
+                "description": "Partial update with optimistic locking."
+              },
+              "response": [
+                {
+                  "name": "Stale ETag",
+                  "originalRequest": {
+                    "method": "PATCH",
+                    "header": [
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      },
+                      {
+                        "key": "If-Match",
+                        "value": "\"etag-123\"",
+                        "description": "Prevents overwriting a newer change"
+                      }
+                    ],
+                    "body": {
+                      "mode": "raw",
+                      "raw": "[\n  {\n    \"op\": \"replace\",\n    \"path\": \"/phone\",\n    \"value\": \"+10000000001\"\n  }\n]",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    },
+                    "url": {
+                      "raw": "{{baseUrl}}/v2/customers/:customerId",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "v2",
+                        "customers",
+                        ":customerId"
+                      ],
+                      "variable": [
+                        {
+                          "key": "customerId",
+                          "value": "{{customerId}}"
+                        }
+                      ]
+                    },
+                    "description": "Partial update with optimistic locking."
+                  },
+                  "status": "Precondition Failed",
+                  "code": 412,
+                  "_postman_previewlanguage": "json",
+                  "header": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json; charset=utf-8"
+                    }
+                  ],
+                  "cookie": [],
+                  "body": "{\n  \"error\": {\n    \"code\": \"stale_version\",\n    \"message\": \"Reload the customer and try again\"\n  }\n}",
+                  "id": "afe7ba70-0b41-54ca-acd6-de703f6f05dd"
+                }
+              ],
+              "id": "e5aa723f-f1f1-5075-a708-740b974231be"
+            },
+            {
+              "name": "Close a customer",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status code is 200\", function () {",
+                      "    pm.response.to.have.status(200);",
+                      "});",
+                      "pm.test(\"DELETE carries a body\", function () {",
+                      "    pm.expect(pm.response.json().json.reason).to.eql(\"customer_request\");",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "DELETE",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"reason\": \"customer_request\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/v2/customers/:customerId",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v2",
+                    "customers",
+                    ":customerId"
+                  ],
+                  "variable": [
+                    {
+                      "key": "customerId",
+                      "value": "{{customerId}}"
+                    }
+                  ]
+                },
+                "description": "Closes the customer profile. A reason is sent in the body of the DELETE request."
+              },
+              "response": [],
+              "id": "aa6cc933-9ad2-5eeb-add4-ad7801ce1f8d"
+            }
+          ],
+          "id": "6c001054-1edc-5d49-a941-cebb375231e7"
+        }
+      ],
+      "id": "5178674d-3e91-5932-a555-df3949c000a4"
+    },
+    {
+      "name": "Accounts",
+      "description": "Balances, statements and cards.",
+      "item": [
+        {
+          "name": "Get an account balance (v1)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "const received = pm.response.json();",
+                  "pm.test(\"Folder API key replaces the collection token\", function () {",
+                  "    pm.expect(received.headers[\"X-Api-Key\"]).to.eql(pm.collectionVariables.get(\"ledgerApiKey\"));",
+                  "    pm.expect(received.headers).to.not.have.property(\"Authorization\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/v1/accounts/:accountId/balance",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "accounts",
+                ":accountId",
+                "balance"
+              ],
+              "variable": [
+                {
+                  "key": "accountId",
+                  "value": "{{accountId}}"
+                }
+              ]
+            },
+            "description": "Returns the balance as a decimal number."
+          },
+          "response": [
+            {
+              "name": "Balance",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/accounts/:accountId/balance",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "accounts",
+                    ":accountId",
+                    "balance"
+                  ],
+                  "variable": [
+                    {
+                      "key": "accountId",
+                      "value": "{{accountId}}"
+                    }
+                  ]
+                },
+                "description": "Returns the balance as a decimal number."
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json; charset=utf-8"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"balance\": 120.5\n}",
+              "id": "9e976289-6600-53ab-a2a8-8028c23aba5b"
+            }
+          ],
+          "id": "478ce8b8-9310-5075-a3ab-9b927355d136"
+        },
+        {
+          "name": "Get an account balance (v2)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "const received = pm.response.json();",
+                  "pm.test(\"Folder API key replaces the collection token\", function () {",
+                  "    pm.expect(received.headers[\"X-Api-Key\"]).to.eql(pm.collectionVariables.get(\"ledgerApiKey\"));",
+                  "    pm.expect(received.headers).to.not.have.property(\"Authorization\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/v2/accounts/:accountId/balance",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v2",
+                "accounts",
+                ":accountId",
+                "balance"
+              ],
+              "variable": [
+                {
+                  "key": "accountId",
+                  "value": "{{accountId}}"
+                }
+              ]
+            },
+            "description": "Returns the balance in minor units, with its currency."
+          },
+          "response": [
+            {
+              "name": "Balance",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/v2/accounts/:accountId/balance",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v2",
+                    "accounts",
+                    ":accountId",
+                    "balance"
+                  ],
+                  "variable": [
+                    {
+                      "key": "accountId",
+                      "value": "{{accountId}}"
+                    }
+                  ]
+                },
+                "description": "Returns the balance in minor units, with its currency."
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json; charset=utf-8"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"available\": 12050,\n  \"pending\": 0,\n  \"currency\": \"GBP\"\n}",
+              "id": "b6153582-7d0b-5407-a4bc-c553ccb3498e"
+            }
+          ],
+          "id": "10c96276-6dbe-5c03-af1e-7def2900c9f7"
+        },
+        {
+          "name": "Statements",
+          "description": "Monthly account statements.",
+          "item": [
+            {
+              "name": "List statements",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status code is 200\", function () {",
+                      "    pm.response.to.have.status(200);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/v2/accounts/:accountId/statements/:year",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v2",
+                    "accounts",
+                    ":accountId",
+                    "statements",
+                    ":year"
+                  ],
+                  "variable": [
+                    {
+                      "key": "accountId",
+                      "value": "{{accountId}}",
+                      "description": "Account ID"
+                    },
+                    {
+                      "key": "year",
+                      "value": "2026",
+                      "description": "Four-digit year"
+                    }
+                  ]
+                },
+                "description": "Two path variables in one URL."
+              },
+              "response": [],
+              "id": "ec82dd20-706a-53f8-a1f7-98df195a1750"
+            },
+            {
+              "name": "Downloads",
+              "description": "Third-level folder.",
+              "item": [
+                {
+                  "name": "Download a statement as PDF",
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.test(\"Status code is 200\", function () {",
+                          "    pm.response.to.have.status(200);",
+                          "});",
+                          "pm.test(\"API key moves to the query string\", function () {",
+                          "    const received = pm.response.json();",
+                          "    pm.expect(received.args.signature).to.eql(\"fake-signed-link-value\");",
+                          "    pm.expect(received.headers).to.not.have.property(\"X-Api-Key\");",
+                          "});"
+                        ]
+                      }
+                    }
+                  ],
+                  "request": {
+                    "method": "GET",
+                    "header": [
+                      {
+                        "key": "Accept",
+                        "value": "application/pdf"
+                      }
+                    ],
+                    "auth": {
+                      "type": "apikey",
+                      "apikey": [
+                        {
+                          "key": "key",
+                          "value": "signature",
+                          "type": "string"
+                        },
+                        {
+                          "key": "value",
+                          "value": "fake-signed-link-value",
+                          "type": "string"
+                        },
+                        {
+                          "key": "in",
+                          "value": "query",
+                          "type": "string"
+                        }
+                      ]
+                    },
+                    "url": {
+                      "raw": "{{baseUrl}}/v2/statements/:statementId/pdf",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "v2",
+                        "statements",
+                        ":statementId",
+                        "pdf"
+                      ],
+                      "variable": [
+                        {
+                          "key": "statementId",
+                          "value": "stm_202601"
+                        }
+                      ]
+                    },
+                    "description": "Overrides the inherited header key with a signed value in the query string."
+                  },
+                  "response": [],
+                  "id": "2b321acf-1a88-556b-a3cd-177fc331b598"
+                },
+                {
+                  "name": "Download a statement as CSV",
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.test(\"Status code is 200\", function () {",
+                          "    pm.response.to.have.status(200);",
+                          "});",
+                          "const received = pm.response.json();",
+                          "pm.test(\"Folder API key replaces the collection token\", function () {",
+                          "    pm.expect(received.headers[\"X-Api-Key\"]).to.eql(pm.collectionVariables.get(\"ledgerApiKey\"));",
+                          "    pm.expect(received.headers).to.not.have.property(\"Authorization\");",
+                          "});"
+                        ]
+                      }
+                    }
+                  ],
+                  "request": {
+                    "method": "GET",
+                    "header": [
+                      {
+                        "key": "Accept",
+                        "value": "text/csv"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{baseUrl}}/v2/statements/:statementId/csv",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "v2",
+                        "statements",
+                        ":statementId",
+                        "csv"
+                      ],
+                      "variable": [
+                        {
+                          "key": "statementId",
+                          "value": "stm_202601"
+                        }
+                      ]
+                    },
+                    "description": "Three folders deep. It still inherits the API key from Accounts."
+                  },
+                  "response": [
+                    {
+                      "name": "CSV file",
+                      "originalRequest": {
+                        "method": "GET",
+                        "header": [
+                          {
+                            "key": "Accept",
+                            "value": "text/csv"
+                          }
+                        ],
+                        "url": {
+                          "raw": "{{baseUrl}}/v2/statements/:statementId/csv",
+                          "host": [
+                            "{{baseUrl}}"
+                          ],
+                          "path": [
+                            "v2",
+                            "statements",
+                            ":statementId",
+                            "csv"
+                          ],
+                          "variable": [
+                            {
+                              "key": "statementId",
+                              "value": "stm_202601"
+                            }
+                          ]
+                        },
+                        "description": "Three folders deep. It still inherits the API key from Accounts."
+                      },
+                      "status": "OK",
+                      "code": 200,
+                      "_postman_previewlanguage": "text",
+                      "header": [
+                        {
+                          "key": "Content-Type",
+                          "value": "text/csv"
+                        }
+                      ],
+                      "cookie": [],
+                      "body": "date,description,amount\n2026-01-02,Coffee,-3.20\n",
+                      "id": "03632d15-16ec-5d2f-a874-5035f8a643a6"
+                    }
+                  ],
+                  "id": "9a458539-32f9-5072-a293-ab14ad8de6c1"
+                }
+              ],
+              "id": "6ff8a721-dcfd-5735-ab65-4d663c8d70cc"
+            }
+          ],
+          "id": "8c730da3-5a52-5ec9-ab95-dcf91e2d7d11"
+        },
+        {
+          "name": "Cards",
+          "description": "Card operations. This nested folder overrides its parent's API key with Basic auth.",
+          "item": [
+            {
+              "name": "Issue a virtual card",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status code is 200\", function () {",
+                      "    pm.response.to.have.status(200);",
+                      "});",
+                      "pm.test(\"Nested folder uses Basic auth\", function () {",
+                      "    pm.expect(pm.response.json().headers.Authorization).to.eql(\"Basic \" + require(\"btoa\")(pm.collectionVariables.get(\"opsUser\") + \":\" + pm.collectionVariables.get(\"opsPassword\")));",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"type\": \"virtual\",\n  \"currency\": \"GBP\",\n  \"spendingLimit\": 50000\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/v2/accounts/:accountId/cards",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v2",
+                    "accounts",
+                    ":accountId",
+                    "cards"
+                  ],
+                  "variable": [
+                    {
+                      "key": "accountId",
+                      "value": "{{accountId}}"
+                    }
+                  ]
+                },
+                "description": "Issues a virtual debit card."
+              },
+              "response": [],
+              "id": "71b92839-7bfe-582d-ac0b-db8e30005e6f"
+            },
+            {
+              "name": "Freeze a card",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status code is 200\", function () {",
+                      "    pm.response.to.have.status(200);",
+                      "});",
+                      "pm.test(\"Nested folder uses Basic auth\", function () {",
+                      "    pm.expect(pm.response.json().headers.Authorization).to.eql(\"Basic \" + require(\"btoa\")(pm.collectionVariables.get(\"opsUser\") + \":\" + pm.collectionVariables.get(\"opsPassword\")));",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/v2/cards/:cardId/freeze",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v2",
+                    "cards",
+                    ":cardId",
+                    "freeze"
+                  ],
+                  "variable": [
+                    {
+                      "key": "cardId",
+                      "value": "card_9001"
+                    }
+                  ]
+                },
+                "description": "Temporarily blocks a card. The POST has no body."
+              },
+              "response": [],
+              "id": "3b12f560-ab97-56ec-a7f9-48b7d8f88df0"
+            },
+            {
+              "name": "Freeze a card with a customer token",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status code is 200\", function () {",
+                      "    pm.response.to.have.status(200);",
+                      "});",
+                      "pm.test(\"Request-level Bearer token is used\", function () {",
+                      "    pm.expect(pm.response.json().headers.Authorization).to.eql(\"Bearer \" + pm.collectionVariables.get(\"accessToken\"));",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [],
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{accessToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/v2/cards/:cardId/freeze",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v2",
+                    "cards",
+                    ":cardId",
+                    "freeze"
+                  ],
+                  "variable": [
+                    {
+                      "key": "cardId",
+                      "value": "card_9001"
+                    }
+                  ]
+                },
+                "description": "The same endpoint, with the folder auth overridden back to a Bearer token."
+              },
+              "response": [],
+              "id": "ce7cf104-f173-5749-a843-fa98e0747d89"
+            }
+          ],
+          "auth": {
+            "type": "basic",
+            "basic": [
+              {
+                "key": "username",
+                "value": "{{opsUser}}",
+                "type": "string"
+              },
+              {
+                "key": "password",
+                "value": "{{opsPassword}}",
+                "type": "string"
+              }
+            ]
+          },
+          "id": "3530560e-f53e-588a-a5da-506edb29438a"
+        }
+      ],
+      "auth": {
+        "type": "apikey",
+        "apikey": [
+          {
+            "key": "key",
+            "value": "X-Api-Key",
+            "type": "string"
+          },
+          {
+            "key": "value",
+            "value": "{{ledgerApiKey}}",
+            "type": "string"
+          },
+          {
+            "key": "in",
+            "value": "header",
+            "type": "string"
+          }
+        ]
+      },
+      "id": "97d44c11-a5ad-5419-ab65-c2b513e6e61e"
+    },
+    {
+      "name": "Payments",
+      "description": "Domestic and international payments, refunds and limits. Inherits the collection Bearer token.",
+      "item": [
+        {
+          "name": "Create a domestic payment",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.variables.set(\"idempotencyKey\", pm.variables.replaceIn(\"{{$guid}}\"));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "const received = pm.response.json();",
+                  "pm.test(\"Amount is sent as a number\", function () {",
+                  "    pm.expect(received.json.amount).to.eql(2500);",
+                  "});",
+                  "pm.test(\"Idempotency key is a UUID\", function () {",
+                  "    pm.expect(received.headers[\"Idempotency-Key\"]).to.match(/^[0-9a-f-]{36}$/i);",
+                  "});",
+                  "pm.collectionVariables.set(\"paymentId\", \"pay_\" + Date.now());"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{idempotencyKey}}",
+                "description": "Created by the pre-request script"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fromAccount\": \"{{accountId}}\",\n  \"toAccount\": \"acc_2002\",\n  \"amount\": {{paymentAmount}},\n  \"currency\": \"GBP\",\n  \"reference\": \"Invoice 42\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/{{apiVersion}}/payments",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "{{apiVersion}}",
+                "payments"
+              ]
+            },
+            "description": "Moves money between two accounts. The version comes from the `apiVersion` variable. The idempotency key makes retries safe."
+          },
+          "response": [
+            {
+              "name": "Payment accepted",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Idempotency-Key",
+                    "value": "{{idempotencyKey}}",
+                    "description": "Created by the pre-request script"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"fromAccount\": \"{{accountId}}\",\n  \"toAccount\": \"acc_2002\",\n  \"amount\": {{paymentAmount}},\n  \"currency\": \"GBP\",\n  \"reference\": \"Invoice 42\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/{{apiVersion}}/payments",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "{{apiVersion}}",
+                    "payments"
+                  ]
+                },
+                "description": "Moves money between two accounts. The version comes from the `apiVersion` variable. The idempotency key makes retries safe."
+              },
+              "status": "Accepted",
+              "code": 202,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json; charset=utf-8"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"id\": \"pay_3001\",\n  \"status\": \"processing\"\n}",
+              "id": "c3a9fb6c-88d5-51a6-a6f5-c06be2152d38"
+            },
+            {
+              "name": "Insufficient funds",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Idempotency-Key",
+                    "value": "{{idempotencyKey}}",
+                    "description": "Created by the pre-request script"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"fromAccount\": \"{{accountId}}\",\n  \"toAccount\": \"acc_2002\",\n  \"amount\": {{paymentAmount}},\n  \"currency\": \"GBP\",\n  \"reference\": \"Invoice 42\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/{{apiVersion}}/payments",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "{{apiVersion}}",
+                    "payments"
+                  ]
+                },
+                "description": "Moves money between two accounts. The version comes from the `apiVersion` variable. The idempotency key makes retries safe."
+              },
+              "status": "Payment Required",
+              "code": 402,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json; charset=utf-8"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"error\": {\n    \"code\": \"insufficient_funds\",\n    \"message\": \"The account balance is too low\"\n  }\n}",
+              "id": "9c9b2d82-da25-5806-ad27-97038dc87f7b"
+            },
+            {
+              "name": "Too many requests",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Idempotency-Key",
+                    "value": "{{idempotencyKey}}",
+                    "description": "Created by the pre-request script"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"fromAccount\": \"{{accountId}}\",\n  \"toAccount\": \"acc_2002\",\n  \"amount\": {{paymentAmount}},\n  \"currency\": \"GBP\",\n  \"reference\": \"Invoice 42\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/{{apiVersion}}/payments",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "{{apiVersion}}",
+                    "payments"
+                  ]
+                },
+                "description": "Moves money between two accounts. The version comes from the `apiVersion` variable. The idempotency key makes retries safe."
+              },
+              "status": "Too Many Requests",
+              "code": 429,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json; charset=utf-8"
+                },
+                {
+                  "key": "Retry-After",
+                  "value": "30"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"error\": {\n    \"code\": \"rate_limited\",\n    \"message\": \"Try again in 30 seconds\"\n  }\n}",
+              "id": "59d7a87e-cd89-5113-aed5-b70ddf5f4b78"
+            },
+            {
+              "name": "Bank unavailable",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Idempotency-Key",
+                    "value": "{{idempotencyKey}}",
+                    "description": "Created by the pre-request script"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"fromAccount\": \"{{accountId}}\",\n  \"toAccount\": \"acc_2002\",\n  \"amount\": {{paymentAmount}},\n  \"currency\": \"GBP\",\n  \"reference\": \"Invoice 42\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/{{apiVersion}}/payments",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "{{apiVersion}}",
+                    "payments"
+                  ]
+                },
+                "description": "Moves money between two accounts. The version comes from the `apiVersion` variable. The idempotency key makes retries safe."
+              },
+              "status": "Service Unavailable",
+              "code": 503,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json; charset=utf-8"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"error\": {\n    \"code\": \"upstream_unavailable\",\n    \"message\": \"The payment network is not responding\"\n  }\n}",
+              "id": "425aa811-f88e-5157-a3be-d6e45d39b443"
+            }
+          ],
+          "id": "e16d2381-c687-5027-a727-983996011074"
+        },
+        {
+          "name": "Get payment status",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"Payment ID comes from the earlier request\", function () {",
+                  "    pm.expect(pm.response.json().url).to.include(pm.collectionVariables.get(\"paymentId\"));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/v2/payments/:paymentId",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v2",
+                "payments",
+                ":paymentId"
+              ],
+              "variable": [
+                {
+                  "key": "paymentId",
+                  "value": "{{paymentId}}",
+                  "description": "Saved by Create a domestic payment"
+                }
+              ]
+            },
+            "description": "Returns the current status of a payment."
+          },
+          "response": [],
+          "id": "879d10ed-49cb-5bb9-aade-5bbb900ed4a6"
+        },
+        {
+          "name": "Refund a payment",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"amount\": 1000,\n  \"reason\": \"duplicate\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/v2/payments/:paymentId/refunds",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v2",
+                "payments",
+                ":paymentId",
+                "refunds"
+              ],
+              "variable": [
+                {
+                  "key": "paymentId",
+                  "value": "{{paymentId}}"
+                }
+              ]
+            },
+            "description": "Refunds all or part of a payment."
+          },
+          "response": [],
+          "id": "b658eaef-6456-58af-a22d-ed6fbd376086"
+        },
+        {
+          "name": "Create an international payment (beta)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fromAccount\": \"acc_2001\",\n  \"beneficiary\": {\n    \"iban\": \"XX00TEST00000000000000\",\n    \"bic\": \"TESTXX00\"\n  },\n  \"amount\": 10000,\n  \"currency\": \"EUR\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/v3/payments/international",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v3",
+                "payments",
+                "international"
+              ]
+            },
+            "description": "Beta endpoint that sends money abroad and converts the currency."
+          },
+          "response": [],
+          "id": "21370679-0f3a-5c56-a3e3-6640ee485418"
+        },
+        {
+          "name": "Get exchange rates V3",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/rates?base=GBP&symbols=EUR,USD,INR",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "rates"
+              ],
+              "query": [
+                {
+                  "key": "base",
+                  "value": "GBP"
+                },
+                {
+                  "key": "symbols",
+                  "value": "EUR,USD,INR"
+                }
+              ]
+            },
+            "description": "The version appears only in the request name, not in the URL."
+          },
+          "response": [],
+          "id": "9f7f7c8d-9a98-5e0f-a2c2-81bc5a226951"
+        },
+        {
+          "name": "Get payment limits",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-API-Version",
+                "value": "2"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/payments/limits",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "payments",
+                "limits"
+              ]
+            },
+            "description": "The version is sent only in a header. Version detection by URL should leave this as unknown."
+          },
+          "response": [],
+          "id": "d1e62b38-8ae6-59b0-a6ae-d027a16fb6b9"
+        },
+        {
+          "name": "Check a payment exists",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "HEAD",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/v2/payments/:paymentId",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v2",
+                "payments",
+                ":paymentId"
+              ],
+              "variable": [
+                {
+                  "key": "paymentId",
+                  "value": "{{paymentId}}"
+                }
+              ]
+            },
+            "description": "Returns headers only."
+          },
+          "response": [],
+          "id": "dc0e6ce1-ba26-508e-a83d-ed58c27536fb"
+        },
+        {
+          "name": "List allowed payment methods",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"Allowed methods include POST\", function () {",
+                  "    pm.expect(pm.response.headers.get(\"Access-Control-Allow-Methods\")).to.include(\"POST\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "OPTIONS",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/v2/payments",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v2",
+                "payments"
+              ]
+            },
+            "description": "Returns the HTTP methods allowed on this endpoint."
+          },
+          "response": [],
+          "id": "662da970-423a-507e-a8ae-0eed023d9acd"
+        }
+      ],
+      "id": "8c7dd698-620e-5deb-ac75-8b84531348dd"
+    },
+    {
+      "name": "Webhooks",
+      "item": [
+        {
+          "name": "Receive a payment event",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"No credentials are sent\", function () {",
+                  "    pm.expect(pm.response.json().headers).to.not.have.property(\"Authorization\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Signature",
+                "value": "sha256=fake-signature"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"event\": \"payment.settled\",\n  \"data\": {\n    \"id\": \"pay_3001\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/v2/webhooks/payments",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v2",
+                "webhooks",
+                "payments"
+              ]
+            },
+            "description": "Called by the payment network. It explicitly uses No Auth and relies on the signature header."
+          },
+          "response": [],
+          "id": "2c6f8bb5-c8a5-58a1-ac6e-9d67df402257"
+        }
+      ],
+      "id": "e33de08d-cba7-5a36-afad-809d15d2609a"
+    }
+  ],
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{accessToken}}",
+        "type": "string"
+      }
+    ]
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "https://httpbin.org/anything",
+      "type": "string"
+    },
+    {
+      "key": "apiVersion",
+      "value": "v2",
+      "type": "string"
+    },
+    {
+      "key": "clientId",
+      "value": "fake-client-id",
+      "type": "string"
+    },
+    {
+      "key": "clientSecret",
+      "value": "fake-client-secret",
+      "type": "string"
+    },
+    {
+      "key": "accessToken",
+      "value": "fake-access-token",
+      "type": "string",
+      "description": "Replaced by Request an access token"
+    },
+    {
+      "key": "ledgerApiKey",
+      "value": "fake-ledger-api-key",
+      "type": "string"
+    },
+    {
+      "key": "opsUser",
+      "value": "fake-ops-user",
+      "type": "string"
+    },
+    {
+      "key": "opsPassword",
+      "value": "fake-ops-password",
+      "type": "string"
+    },
+    {
+      "key": "accountId",
+      "value": "acc_2001",
+      "type": "string"
+    },
+    {
+      "key": "customerId",
+      "value": "cus_1001",
+      "type": "string"
+    },
+    {
+      "key": "paymentId",
+      "value": "pay_3001",
+      "type": "string"
+    },
+    {
+      "key": "paymentAmount",
+      "value": "2500",
+      "type": "string"
+    }
+  ]
+}
