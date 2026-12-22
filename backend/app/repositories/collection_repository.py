@@ -2,10 +2,13 @@ import uuid
 from collections.abc import Sequence
 from dataclasses import dataclass, fields
 
+from sqlalchemy import RowMapping, ScalarSelect, func, literal, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import aliased
 
 from app.models.collection import Collection
 from app.models.collection_item import CollectionItem
+from app.postman.models import ItemKind
 
 
 @dataclass(frozen=True, slots=True)
@@ -28,6 +31,21 @@ class NewCollectionItem:
 
 
 _NEW_ITEM_COLUMNS = [field.name for field in fields(NewCollectionItem)]
+
+
+@dataclass(frozen=True)
+class CollectionWithCounts:
+    collection: Collection
+    request_count: int
+    folder_count: int
+
+
+def _count_of(kind: ItemKind) -> ScalarSelect[int]:
+    return (
+        select(func.count())
+        .where(CollectionItem.collection_id == Collection.id, CollectionItem.kind == kind)
+        .scalar_subquery()
+    )
 
 
 class CollectionRepository:
@@ -60,3 +78,65 @@ class CollectionRepository:
                 tuple(getattr(item, column) for column in _NEW_ITEM_COLUMNS) for item in items
             ],
         )
+
+    async def list_for_user(self, user_id: uuid.UUID) -> list[CollectionWithCounts]:
+        """The user's collections, newest first."""
+        result = await self._session.execute(
+            select(Collection, _count_of(ItemKind.REQUEST), _count_of(ItemKind.FOLDER))
+            .where(Collection.user_id == user_id)
+            .order_by(Collection.created_at.desc())
+        )
+        return [CollectionWithCounts(*row) for row in result.all()]
+
+    async def get_for_user(
+        self, collection_id: uuid.UUID, user_id: uuid.UUID
+    ) -> CollectionWithCounts | None:
+        result = await self._session.execute(
+            select(Collection, _count_of(ItemKind.REQUEST), _count_of(ItemKind.FOLDER)).where(
+                Collection.id == collection_id, Collection.user_id == user_id
+            )
+        )
+        row = result.one_or_none()
+        return CollectionWithCounts(*row) if row else None
+
+    async def list_item_summaries(self, collection_id: uuid.UUID) -> Sequence[RowMapping]:
+        """Every folder and request, without their raw JSON. Callers build the tree."""
+        result = await self._session.execute(
+            select(
+                CollectionItem.id,
+                CollectionItem.parent_id,
+                CollectionItem.kind,
+                CollectionItem.position,
+                CollectionItem.name,
+                CollectionItem.method,
+                CollectionItem.path,
+            )
+            .where(CollectionItem.collection_id == collection_id)
+            .order_by(CollectionItem.parent_id, CollectionItem.position)
+        )
+        return result.mappings().all()
+
+    async def get_item(self, collection_id: uuid.UUID, item_id: uuid.UUID) -> CollectionItem | None:
+        return await self._session.scalar(
+            select(CollectionItem).where(
+                CollectionItem.id == item_id, CollectionItem.collection_id == collection_id
+            )
+        )
+
+    async def folder_names_above(self, item: CollectionItem) -> list[str]:
+        """Names of the folders containing the item, outermost first."""
+        ancestors = (
+            select(CollectionItem.parent_id, CollectionItem.name, literal(0).label("depth"))
+            .where(CollectionItem.id == item.parent_id)
+            .cte("ancestors", recursive=True)
+        )
+        parent = aliased(CollectionItem)
+        ancestors = ancestors.union_all(
+            select(parent.parent_id, parent.name, ancestors.c.depth + 1).where(
+                parent.id == ancestors.c.parent_id
+            )
+        )
+        names = await self._session.scalars(
+            select(ancestors.c.name).order_by(ancestors.c.depth.desc())
+        )
+        return list(names)
