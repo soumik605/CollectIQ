@@ -155,7 +155,25 @@ async function open(url: string, setup: Setup = {}) {
     target.click();
     await settle();
   };
+  /** Clicks a button by its aria-label, such as an icon button. */
+  const press = async (label: string) => {
+    const button = page.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`);
+    if (!button) throw new Error(`No button labelled "${label}"`);
+    button.click();
+    await settle();
+  };
+  const openFilters = async () => {
+    if (!page.querySelector('.filters')) await press('Filters');
+  };
+  const filterText = async (value: string) => {
+    const input = page.querySelector<HTMLInputElement>('input[type="search"]');
+    if (!input) throw new Error('No text filter');
+    input.value = value;
+    input.dispatchEvent(new Event('input'));
+    await settle();
+  };
   const selectVersion = async (label: string) => {
+    await openFilters();
     const select = Array.from(page.querySelectorAll('label'))
       .find((l) => l.textContent.includes('Version'))
       ?.querySelector('select');
@@ -175,6 +193,10 @@ async function open(url: string, setup: Setup = {}) {
     page,
     rows,
     click,
+    settle,
+    press,
+    openFilters,
+    filterText,
     requested,
     selectVersion,
     notifyChange,
@@ -192,12 +214,52 @@ describe('CollectionPage', () => {
     vi.restoreAllMocks();
   });
 
-  it('shows the summary and the tree with top-level folders open', async () => {
+  it('shows the name, counts and the tree with top-level folders open', async () => {
     const { page, rows } = await open('/collections/c-1');
 
     expect(page.querySelector('h1')?.textContent).toBe('Shop API');
-    expect(page.querySelector('.meta')?.textContent).toContain('3 requests');
+    expect(page.querySelector('.stats')?.textContent).toContain('3 requests');
     expect(rows()).toEqual(['Orders 2', 'GET List orders', 'Archive 1', 'GET Health check']);
+  });
+
+  it('keeps the import details and the filters closed until asked for', async () => {
+    const { page, press } = await open('/collections/c-1');
+    expect(page.querySelector('.about')).toBeNull();
+    expect(page.querySelector('.filters')).toBeNull();
+
+    await press('About this collection');
+    expect(page.querySelector('.about')?.textContent).toContain('Imported');
+
+    await press('Filters');
+    expect(page.querySelector('.filters')?.textContent).toContain('Collection order');
+  });
+
+  it('expands and collapses every folder with one button', async () => {
+    const { rows, press } = await open('/collections/c-1');
+
+    await press('Collapse all folders');
+    expect(rows()).toEqual(['Orders 2', 'GET Health check']);
+
+    await press('Expand all folders');
+    expect(rows()).toContain('POST Restore order');
+  });
+
+  it('filters by text in names and paths, then clears it', async () => {
+    const { page, rows, filterText, settle } = await open('/collections/c-1');
+
+    await filterText('restore');
+    expect(rows()).toEqual(['Orders 1', 'Archive 1', 'POST Restore order']);
+
+    await filterText('nothing like this');
+    expect(page.textContent).toContain('No matching requests');
+    const clear = Array.from(page.querySelectorAll('button')).find(
+      (button) => button.textContent.trim() === 'Clear filters',
+    );
+    clear?.click();
+    await settle();
+
+    expect(rows()).toContain('GET Health check');
+    expect(page.querySelector<HTMLInputElement>('input[type="search"]')?.value).toBe('');
   });
 
   it('opens and closes a folder', async () => {
@@ -210,12 +272,14 @@ describe('CollectionPage', () => {
     expect(rows()).toEqual(['Orders 2', 'GET Health check']);
   });
 
-  it('filters by method and opens the folders that hold matches', async () => {
-    const { rows, click } = await open('/collections/c-1');
+  it('filters by method, opens the folders that hold matches and counts the filter', async () => {
+    const { page, rows, click, openFilters } = await open('/collections/c-1');
 
+    await openFilters();
     await click('POST');
 
     expect(rows()).toEqual(['Orders 1', 'Archive 1', 'POST Restore order']);
+    expect(page.querySelector('.filters-toggle .badge')?.textContent).toBe('1');
   });
 
   it('loads the selected request from its own endpoint and opens its folders', async () => {
@@ -244,7 +308,7 @@ describe('CollectionPage', () => {
     });
 
     expect(page.textContent).toContain('This collection has folders but no requests.');
-    expect(rows()).toEqual(['Orders empty']);
+    expect(rows()).toEqual(['Orders 0']);
   });
 
   it('shows an error for an unknown collection', async () => {
@@ -259,7 +323,8 @@ describe('CollectionPage', () => {
     );
 
     it('hides the version filter when no request has a version', async () => {
-      const { page } = await open('/collections/c-1');
+      const { page, openFilters } = await open('/collections/c-1');
+      await openFilters();
 
       expect(page.textContent).not.toContain('All versions');
     });
@@ -280,8 +345,9 @@ describe('CollectionPage', () => {
         summary: { ...summary, archived_count: 2 },
       });
 
-      expect(page.querySelector('.archived-link')?.textContent.trim()).toBe('Archived (2)');
-      expect(page.querySelector('.meta')?.textContent).toContain('2 archived');
+      const link = page.querySelector('.archived-link');
+      expect(link?.textContent.replace(/\s+/g, ' ').trim()).toBe('Archived 2');
+      expect(link?.getAttribute('href')).toBe('/collections/c-1/archived');
     });
 
     it('reloads after a change without closing open folders', async () => {

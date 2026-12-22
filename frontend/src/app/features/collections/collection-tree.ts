@@ -20,11 +20,15 @@ export interface CollectionTree {
   readonly byId: ReadonlyMap<string, TreeNode>;
 }
 
-/** Which requests to show: these methods (all when empty) and this version (all when null). */
+/**
+ * Which requests to show: these methods (all when empty), this version (all when null), and
+ * names or paths containing this text (all when blank).
+ */
 export interface RequestFilter {
   readonly methods: ReadonlySet<string>;
   /** A version label, `UNKNOWN_VERSION`, or null for every version. */
   readonly version: string | null;
+  readonly text: string;
 }
 
 /** What to show: matching requests, only inside a folder, in an order. */
@@ -173,10 +177,14 @@ export function versionOptions(items: readonly CollectionItem[]): VersionOption[
 /** A test for requests that pass the filter, or null when nothing is filtered. */
 function matcher(filter: RequestFilter): ((item: CollectionItem) => boolean) | null {
   const { methods, version } = filter;
-  if (methods.size === 0 && version === null) return null;
+  const text = filter.text.trim().toLowerCase();
+  if (methods.size === 0 && version === null && text === '') return null;
   return (item) =>
     (methods.size === 0 || methods.has(item.method ?? '')) &&
-    (version === null || (item.version ?? UNKNOWN_VERSION) === version);
+    (version === null || (item.version ?? UNKNOWN_VERSION) === version) &&
+    (text === '' ||
+      item.name.toLowerCase().includes(text) ||
+      (item.path ?? '').toLowerCase().includes(text));
 }
 
 /**

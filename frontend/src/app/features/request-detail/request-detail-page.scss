@@ -1,74 +1,146 @@
 :host {
   display: block;
+  animation: fade-in var(--transition);
 }
 
+// Overview: where the request is, its name and version, actions, the URL and a short description.
+
 .overview {
-  padding: var(--space-4);
-  border-bottom: 1px solid var(--color-border);
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-5) var(--space-5) var(--space-4);
+}
+
+.heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.titles {
+  min-width: 0;
 }
 
 .folders {
-  margin: 0 0 var(--space-1);
-  color: var(--color-text-muted);
-  font-size: 0.85rem;
+  margin: 0 0 0.15rem;
+  overflow: hidden;
+  color: var(--color-text-subtle);
+  font-size: 0.8rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.title-line {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
 }
 
 h2 {
-  margin: 0 0 var(--space-2);
-  font-size: 1.25rem;
+  margin: 0;
+  font-size: 1.2rem;
+  font-weight: 650;
   overflow-wrap: anywhere;
+}
+
+.version-pill {
+  flex: none;
+  padding: 0 var(--space-2);
+  border-color: var(--color-border);
+  border-radius: 999px;
+  color: var(--color-text-muted);
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  line-height: 1.4rem;
+
+  &[aria-expanded='true'] {
+    border-color: var(--color-primary);
+    background: var(--color-primary-soft);
+    color: var(--color-primary);
+  }
+
+  &.unknown {
+    font-family: inherit;
+  }
+}
+
+.actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.run {
+  padding-inline: var(--space-3);
 }
 
 .url {
   display: flex;
   align-items: baseline;
   gap: var(--space-3);
+  min-width: 0;
   padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border);
   border-radius: var(--radius);
   background: var(--color-bg);
 
   code {
+    min-width: 0;
     font-size: 0.85rem;
+    overflow-wrap: anywhere;
   }
 }
 
 .description {
-  margin: var(--space-3) 0 0;
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: 0.875rem;
   white-space: pre-line;
+
+  &.clamped {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+  }
 }
 
-.actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
-  margin-top: var(--space-3);
-}
+button.link {
+  justify-self: start;
+  margin-top: calc(-1 * var(--space-2));
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--color-primary);
+  font-size: 0.8rem;
 
-.archive {
-  margin-left: auto;
+  &:hover:not(:disabled) {
+    background: none;
+    text-decoration: underline;
+  }
 }
 
 .archived {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
   gap: var(--space-2);
-  padding: var(--space-2) var(--space-4);
-  border-bottom: 1px solid var(--color-border);
+  padding: var(--space-2) var(--space-5);
   background: var(--color-warning-bg);
   color: var(--color-warning);
-  font-size: 0.875rem;
+  font-size: 0.85rem;
 
   p {
+    flex: 1;
     margin: 0;
   }
-}
 
-app-error-message {
-  display: block;
-  margin-top: var(--space-3);
+  button {
+    padding-block: 0.2rem;
+  }
 }
 
 .muted {
@@ -76,24 +148,37 @@ app-error-message {
   font-size: 0.8rem;
 }
 
+// Tabs stay in view while the panel scrolls.
+
 .tabs {
+  position: sticky;
+  top: 0;
+  z-index: 1;
   display: flex;
-  gap: var(--space-1);
-  padding: 0 var(--space-2);
+  gap: var(--space-4);
+  padding: 0 var(--space-5);
   border-bottom: 1px solid var(--color-border);
+  background: var(--color-surface);
   overflow-x: auto;
 
   button {
     flex: none;
+    align-items: baseline;
+    gap: var(--space-1);
     margin-bottom: -1px;
-    padding: var(--space-2);
-    font-size: 0.9rem;
+    padding: var(--space-3) 0;
     border: none;
     border-bottom: 2px solid transparent;
     border-radius: 0;
     background: none;
     color: var(--color-text-muted);
+    font-size: 0.85rem;
     white-space: nowrap;
+
+    &:hover:not(:disabled) {
+      background: none;
+      color: var(--color-text);
+    }
 
     &[aria-selected='true'] {
       border-bottom-color: var(--color-primary);
@@ -104,17 +189,13 @@ app-error-message {
 }
 
 .hint {
-  margin-left: var(--space-1);
-  padding: 0 0.35rem;
-  border-radius: 999px;
-  background: var(--color-bg);
-  color: var(--color-text-muted);
+  color: var(--color-text-subtle);
   font-size: 0.7rem;
-  font-weight: 400;
+  font-weight: 500;
 }
 
 .panel {
-  padding: var(--space-4);
+  padding: var(--space-5);
 }
 
 .script {
@@ -135,6 +216,7 @@ app-error-message {
 
   summary {
     cursor: pointer;
+    font-size: 0.875rem;
     font-weight: 600;
   }
 }
@@ -142,7 +224,7 @@ app-error-message {
 .status {
   margin-right: var(--space-2);
   font-family: var(--font-mono);
-  font-size: 0.85rem;
+  font-size: 0.8rem;
   color: var(--color-success);
 
   &.failure {

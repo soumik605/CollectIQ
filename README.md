@@ -83,7 +83,7 @@ backend/
 frontend/src/app/
   core/             app-wide services: API config, error mapping, health, users
   shared/           reusable UI: loading indicator, error message
-  layout/           shell, header, sidebar
+  layout/           shell, sidebar
   features/         one folder per feature, lazy-loaded (status/)
 runner/
   src/              config, logger, app, server, routes/, services/

@@ -12,6 +12,7 @@ import { RouterLink } from '@angular/router';
 import { environment } from '../../../environments/environment';
 import { type ApiError, toApiError } from '../../core/api/api-error';
 import type { CollectionImportResult } from '../../core/collections/collection.models';
+import { CollectionListChanges } from '../../core/collections/collection-list-changes';
 import { CollectionsService } from '../../core/collections/collections.service';
 import { ErrorMessage } from '../../shared/ui/error-message/error-message';
 
@@ -50,6 +51,7 @@ export function checkText(text: string, maxSizeMb: number): string | undefined {
 })
 export class ImportPage {
   private readonly collectionsService = inject(CollectionsService);
+  private readonly listChanges = inject(CollectionListChanges);
   private readonly destroyRef = inject(DestroyRef);
 
   protected readonly maxSizeMb = environment.maxUploadSizeMb;
@@ -121,6 +123,7 @@ export class ImportPage {
     request.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (result) => {
         this.result.set(result);
+        this.listChanges.notify();
         this.submitting.set(false);
       },
       error: (error: unknown) => {

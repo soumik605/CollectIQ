@@ -119,7 +119,7 @@ Defined in [models/user.py](backend/app/models/user.py), created by the first mi
 | --- | --- | --- | --- |
 | `id` | uuid | yes | Primary key. Made by Python (`uuid4`) or, if not given, by PostgreSQL (`gen_random_uuid()`). |
 | `email` | varchar(320) | yes | The user's email. **Unique**: no two users can share one. 320 is the longest valid email. |
-| `display_name` | varchar(200) | yes | The name shown in the header. |
+| `display_name` | varchar(200) | yes | The name shown at the bottom of the sidebar. |
 | `created_at` | timestamptz | yes | When the row was created. Set by the database (`now()`). |
 | `updated_at` | timestamptz | yes | When the row was last changed through the app. |
 

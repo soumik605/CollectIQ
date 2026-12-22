@@ -62,6 +62,7 @@ const items: CollectionItem[] = [
 const everything: TreeView = {
   methods: new Set(),
   version: null,
+  text: '',
   folderId: null,
   sort: 'collection',
 };
@@ -171,6 +172,19 @@ describe('buildTree and visibleRows', () => {
     ]);
   });
 
+  it('match text in request names and paths, ignoring case and surrounding spaces', () => {
+    expect(render({ ...everything, text: ' ORDER ' })).toEqual([
+      'Orders',
+      '  List orders',
+      '  Archive',
+      '    Restore order',
+      '  Cancel order',
+    ]);
+    // Paths match too: every request's path is "/" plus its name.
+    expect(render({ ...everything, text: '/health' })).toEqual(['Health check']);
+    expect(render({ ...everything, text: 'nothing like this' })).toEqual([]);
+  });
+
   it('show only the contents of the chosen folder', () => {
     expect(render({ ...everything, folderId: 'Archive' })).toEqual(['Restore order', 'Empty']);
   });
@@ -200,10 +214,15 @@ describe('tree helpers', () => {
   });
 
   it('find the folders to expand for a filter', () => {
-    const posts = { methods: new Set(['POST']), version: null };
+    const none = { methods: new Set<string>(), version: null, text: '' };
+    const posts = { ...none, methods: new Set(['POST']) };
     expect(foldersWithMatches(tree, posts).sort()).toEqual(['Admin', 'Archive', 'Orders']);
-    expect(foldersWithMatches(tree, { methods: new Set(), version: 'v1' })).toEqual(['Admin']);
-    expect(foldersWithMatches(tree, { methods: new Set(), version: null })).toEqual([]);
+    expect(foldersWithMatches(tree, { ...none, version: 'v1' })).toEqual(['Admin']);
+    expect(foldersWithMatches(tree, { ...none, text: 'restore' }).sort()).toEqual([
+      'Archive',
+      'Orders',
+    ]);
+    expect(foldersWithMatches(tree, none)).toEqual([]);
   });
 
   it('list versions in numeric order with counts, unknown last', () => {

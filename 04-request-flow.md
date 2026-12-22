@@ -62,7 +62,7 @@ Clicking it changes the browser URL. No page reload happens; the Angular router 
 [app.routes.ts](frontend/src/app/app.routes.ts) has this nested route:
 
 ```
-Shell                                         (layout: header + sidebar)
+Shell                                         (layout: sidebar + page)
 └── collections/:collectionId  → CollectionPage     (tree on the left)
     └── requests/:requestId    → RequestDetailPage  (detail on the right)
 ```

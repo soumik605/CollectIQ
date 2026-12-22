@@ -3,14 +3,16 @@ import { provideRouter } from '@angular/router';
 import { of } from 'rxjs';
 import { describe, expect, it } from 'vitest';
 
+import { CollectionsService } from '../../core/collections/collections.service';
 import { UserService } from '../../core/users/user.service';
 import { Shell } from './shell';
 
 describe('Shell', () => {
-  it('renders the header with the current user, the navigation and a content area', async () => {
+  it('renders the sidebar with the current user, the navigation and a content area', async () => {
     TestBed.configureTestingModule({
       providers: [
         provideRouter([]),
+        { provide: CollectionsService, useValue: { list: () => of([]) } },
         {
           provide: UserService,
           useValue: {
@@ -23,9 +25,11 @@ describe('Shell', () => {
     const fixture = TestBed.createComponent(Shell);
     await fixture.whenStable();
     const shell = fixture.nativeElement as HTMLElement;
+    const sidebar = shell.querySelector('app-sidebar');
 
-    expect(shell.querySelector('app-header')?.textContent).toContain('Default User');
-    expect(shell.querySelector('nav')?.textContent).toContain('System status');
+    expect(sidebar?.textContent).toContain('Default User');
+    expect(sidebar?.querySelector('nav')?.textContent).toContain('Collections');
+    expect(sidebar?.textContent).toContain('System status');
     expect(shell.querySelector('main')).not.toBeNull();
   });
 });

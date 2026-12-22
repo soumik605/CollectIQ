@@ -10,18 +10,82 @@
   <article>
     @if (detail.archived_at) {
       <div class="archived" role="status">
+        <app-icon name="archive" [size]="15" />
         <p>
-          <strong>Archived</strong> {{ detail.archived_at | date: 'medium' }}. It is hidden from
-          browsing and search; its definition is kept unchanged.
+          <strong>Archived</strong> {{ detail.archived_at | date: 'mediumDate' }} · hidden from
+          browsing and search
         </p>
         <button type="button" [disabled]="saving()" (click)="restore()">Restore</button>
       </div>
     }
+
     <header class="overview">
-      @if (detail.folders.length > 0) {
-        <p class="folders">{{ detail.folders.join(' / ') }}</p>
+      <div class="heading">
+        <div class="titles">
+          @if (detail.folders.length > 0) {
+            <p class="folders">{{ detail.folders.join(' / ') }}</p>
+          }
+          <div class="title-line">
+            <h2>{{ detail.name || '(unnamed request)' }}</h2>
+            <button
+              type="button"
+              class="version-pill"
+              aria-controls="version-details"
+              [attr.aria-expanded]="versionOpen()"
+              [attr.aria-label]="'Version ' + (detail.version.value ?? 'unknown') + ': details'"
+              [class.unknown]="detail.version.value === null"
+              (click)="versionOpen.set(!versionOpen())"
+            >
+              {{ detail.version.value ?? 'No version' }}
+            </button>
+          </div>
+        </div>
+        <div class="actions">
+          <button
+            type="button"
+            class="icon-button"
+            aria-label="Chat with this API"
+            title="Chat with this API: coming in a later version"
+            disabled
+          >
+            <app-icon name="chat" [size]="17" />
+          </button>
+          <button
+            type="button"
+            class="primary run"
+            aria-label="Run this API"
+            title="Running requests is coming in a later version"
+            disabled
+          >
+            <app-icon name="play" [size]="13" />
+            Run
+          </button>
+          @if (!detail.archived_at) {
+            <button
+              type="button"
+              class="icon-button"
+              aria-label="Archive"
+              title="Archive: hide it from browsing and search"
+              [disabled]="saving()"
+              (click)="archive()"
+            >
+              <app-icon name="archive" [size]="17" />
+            </button>
+          }
+        </div>
+      </div>
+
+      @if (versionOpen()) {
+        <app-request-version-editor
+          id="version-details"
+          [version]="detail.version"
+          [busy]="saving()"
+          (assign)="assignVersion($event)"
+          (useDetected)="resetVersion()"
+          (closed)="versionOpen.set(false)"
+        />
       }
-      <h2>{{ detail.name || '(unnamed request)' }}</h2>
+
       <div class="url">
         <app-method-badge [method]="detail.method" />
         @if (detail.url) {
@@ -30,25 +94,18 @@
           <span class="muted">This request has no URL.</span>
         }
       </div>
-      <app-request-version-editor
-        [version]="detail.version"
-        [busy]="saving()"
-        (assign)="assignVersion($event)"
-        (useDetected)="resetVersion()"
-      />
+
       @if (detail.description) {
-        <p class="description">{{ detail.description }}</p>
-      }
-      <div class="actions">
-        <button type="button" disabled>Chat with this API</button>
-        <button type="button" class="primary" disabled>Run this API</button>
-        <span class="muted">Chat and running requests are coming in a later version.</span>
-        @if (!detail.archived_at) {
-          <button type="button" class="archive" [disabled]="saving()" (click)="archive()">
-            Archive
+        <p class="description" [class.clamped]="descriptionIsLong() && !descriptionOpen()">
+          {{ detail.description }}
+        </p>
+        @if (descriptionIsLong()) {
+          <button type="button" class="link" (click)="descriptionOpen.set(!descriptionOpen())">
+            {{ descriptionOpen() ? 'Show less' : 'Show more' }}
           </button>
         }
-      </div>
+      }
+
       @if (saveError(); as error) {
         <app-error-message
           title="The change could not be saved"
@@ -88,22 +145,21 @@
     >
       @switch (tab()) {
         @case ('params') {
-          <h3>Query parameters</h3>
-          @if (queryRows().length > 0) {
-            <app-key-value-table [rows]="queryRows()" keyLabel="Parameter" />
-          } @else {
-            <p class="empty">No query parameters.</p>
+          @if (queryRows().length === 0 && pathRows().length === 0) {
+            <p class="empty">No query parameters or path variables.</p>
           }
-          <h3>Path variables</h3>
+          @if (queryRows().length > 0) {
+            <h3>Query parameters</h3>
+            <app-key-value-table [rows]="queryRows()" keyLabel="Parameter" />
+          }
           @if (pathRows().length > 0) {
+            <h3>Path variables</h3>
             <app-key-value-table [rows]="pathRows()" keyLabel="Variable" />
-          } @else {
-            <p class="empty">No path variables.</p>
           }
         }
         @case ('headers') {
           @if (headerRows().length === 0) {
-            <p class="empty">This request sets no headers.</p>
+            <p class="empty">No headers.</p>
           } @else {
             <div class="toolbar">
               <span></span>
@@ -115,9 +171,7 @@
               <app-key-value-table [rows]="headerRows()" keyLabel="Header" />
             }
           }
-          <p class="note">
-            Headers added by the auth settings, such as Authorization, are on the Auth tab.
-          </p>
+          <p class="note">Headers set by auth, such as Authorization, are on the Auth tab.</p>
         }
         @case ('body') {
           <app-request-body-view [body]="detail.body" />
@@ -128,24 +182,20 @@
         @case ('scripts') {
           @if (detail.scripts.length === 0) {
             <p class="empty">No scripts run for this request.</p>
-          } @else {
-            <p class="note">
-              Postman runs these in order: collection, then folders, then the request.
-            </p>
-            @for (group of scriptGroups(); track group.title) {
-              @if (group.scripts.length > 0) {
-                <h3>{{ group.title }}</h3>
-                @for (script of group.scripts; track $index) {
-                  <div class="script">
-                    <p class="script-source">
-                      From {{ scopeLabel(script.scope) }}
-                      @if (script.disabled) {
-                        <span class="tag">Disabled</span>
-                      }
-                    </p>
-                    <pre>{{ script.source }}</pre>
-                  </div>
-                }
+          }
+          @for (group of scriptGroups(); track group.title) {
+            @if (group.scripts.length > 0) {
+              <h3>{{ group.title }}</h3>
+              @for (script of group.scripts; track $index) {
+                <div class="script">
+                  <p class="script-source">
+                    From {{ scopeLabel(script.scope) }}
+                    @if (script.disabled) {
+                      <span class="tag">Disabled</span>
+                    }
+                  </p>
+                  <pre>{{ script.source }}</pre>
+                </div>
               }
             }
           }
@@ -177,21 +227,16 @@
           }
         }
         @case ('variables') {
-          <h3>Used by this request</h3>
-          @if (usedRows().length > 0) {
-            <app-key-value-table [rows]="usedRows()" keyLabel="Placeholder" />
-          } @else {
-            <p class="empty">This request uses no variable placeholders.</p>
+          @if (usedRows().length === 0 && scopedRows().length === 0) {
+            <p class="empty">No variables are used or defined.</p>
           }
-          <h3>Defined in the collection</h3>
+          @if (usedRows().length > 0) {
+            <h3>Used by this request</h3>
+            <app-key-value-table [rows]="usedRows()" keyLabel="Placeholder" />
+          }
           @if (scopedRows().length > 0) {
-            <p class="note">
-              Collection variables first, then each folder's. When a key is defined twice, the one
-              nearest the request is used.
-            </p>
+            <h3>Defined in the collection</h3>
             <app-key-value-table [rows]="scopedRows()" keyLabel="Variable" />
-          } @else {
-            <p class="empty">The collection and its folders define no variables.</p>
           }
         }
       }

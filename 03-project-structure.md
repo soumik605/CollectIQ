@@ -173,7 +173,7 @@ The server program **uvicorn** calls `create_app()` and listens on port 8000.
 | [deps.py](backend/app/api/deps.py) | **Dependencies** that route handlers ask for: `DbSession` (a database session for this request), `RunnerClient`, `AppSettings` and `CurrentUser` |
 | [v1/router.py](backend/app/api/v1/router.py) | Collects the routers of every feature into one `api_router` |
 | [v1/routes/health.py](backend/app/api/v1/routes/health.py) | `GET /health/live` and `GET /health/ready` |
-| [v1/routes/users.py](backend/app/api/v1/routes/users.py) | `GET /users/me`: the current user (shown in the header) |
+| [v1/routes/users.py](backend/app/api/v1/routes/users.py) | `GET /users/me`: the current user (shown in the sidebar) |
 | [v1/routes/collections.py](backend/app/api/v1/routes/collections.py) | Every collection endpoint: import, list, get, items, archived, request detail, archive, restore, set/reset version |
 
 **Problem solved by `deps.py`:** each handler just declares what it needs (`session: DbSession,
@@ -298,7 +298,7 @@ frontend/
     └── app/
         ├── app.ts  app.config.ts  app.routes.ts                      Root component, providers, routes
         ├── core/        App-wide services and models (HTTP calls live here)
-        ├── layout/      The frame: shell, header, sidebar
+        ├── layout/      The frame: shell and sidebar
         ├── shared/ui/   Reusable display-only components
         └── features/    One folder per screen, each lazy-loaded
 ```
@@ -335,6 +335,7 @@ frontend/
 | [collections/collection.models.ts](frontend/src/app/core/collections/collection.models.ts) | TypeScript interfaces that mirror the backend's JSON: `CollectionSummary`, `CollectionItem`, `RequestDetail`, `RequestVersion`, `ArchivedRequest`… |
 | [collections/collections.service.ts](frontend/src/app/core/collections/collections.service.ts) | **Every collection HTTP call**: `list`, `get`, `getItems`, `getRequest`, `getArchived`, `importFile`, `importText`, `archiveRequest`, `restoreRequest`, `assignVersion`, `resetVersion` |
 | [collections/collection-changes.ts](frontend/src/app/core/collections/collection-changes.ts) | A tiny signal-based notifier: when a request is archived or re-versioned, the open collection page hears about it and reloads its tree |
+| [collections/collection-list-changes.ts](frontend/src/app/core/collections/collection-list-changes.ts) | The same idea for the whole app: after an import, the sidebar hears about it and reloads its list of collections |
 | [health/](frontend/src/app/core/health/) | `HealthService` and models for the status page |
 | [users/](frontend/src/app/core/users/) | `UserService` (`GET /users/me`) and the `User` model |
 
@@ -345,9 +346,8 @@ built from `API_BASE_URL`.
 
 | File | What it does |
 | --- | --- |
-| [shell/shell.ts](frontend/src/app/layout/shell/shell.ts) | CSS grid: header on top, sidebar on the left, `<router-outlet>` for the page |
-| [header/header.ts](frontend/src/app/layout/header/header.ts) | App name and the current user's name |
-| [sidebar/sidebar.ts](frontend/src/app/layout/sidebar/sidebar.ts) | Links: Collections, Import collection, System status |
+| [shell/shell.ts](frontend/src/app/layout/shell/shell.ts) | CSS grid: the sidebar on the left, `<router-outlet>` for the page beside it |
+| [sidebar/sidebar.ts](frontend/src/app/layout/sidebar/sidebar.ts) | The app name, links (Collections, Import collection, System status), a quick-switch list of your collections, and the current user. It can collapse to icons, and remembers that in the browser's `localStorage` |
 
 ### 4.5 `shared/ui/`: reusable display components
 
@@ -358,6 +358,7 @@ They only display what they are given (inputs) and report clicks (outputs). They
 | `app-loading-indicator` | A loading message |
 | `app-error-message` | An error box with message, details, request ID and an optional "Try again" button |
 | `app-method-badge` | A coloured HTTP method label (GET green, POST orange…) |
+| `app-icon` | A small line icon drawn as inline SVG (no icon library needed). Decorative, so screen readers skip it; icon-only buttons carry an `aria-label` |
 | `app-variable-text` | Text with `{{variable}}` placeholders highlighted; hovering shows the value and where it is set |
 | `app-secret-value` | A value hidden as `••••` with a Show/Hide button when it looks secret |
 | `app-key-value-table` | A table of keys and values with Required/Optional/Disabled tags |
@@ -368,7 +369,7 @@ They only display what they are given (inputs) and report clicks (outputs). They
 | Folder | Main files | What it does |
 | --- | --- | --- |
 | [collections/](frontend/src/app/features/collections/) | `collections-page.*` | List of collections |
-| | `collection-page.*` | One collection: method, folder and version filters, sort, the tree (CDK virtual scroll, so 40,000 rows stay fast), the right-hand panel |
+| | `collection-page.*` | One collection: a text filter, a Filters panel (method, folder, version, sort), the tree (CDK virtual scroll, so 40,000 rows stay fast) and the right-hand panel |
 | | `collection-tree.ts` | **Pure functions** (no Angular) that build the tree from a flat list, filter it, sort it and count requests. Written with loops instead of recursion for very deep folders |
 | | `archived-requests.ts` | The archived list with Restore buttons |
 | [request-detail/](frontend/src/app/features/request-detail/) | `request-detail-page.*` | The request's overview (URL, version, description, actions) and its seven tabs |
@@ -437,8 +438,8 @@ imports anything from the web or database layers.
 
 ```
 main.ts ─► app.config.ts ─► app.routes.ts
-                              └─ Shell (layout) ─► Header ─► core/users/user.service.ts
-                                   │             └ Sidebar
+                              └─ Shell (layout) ─► Sidebar ─► core/users/user.service.ts
+                                   │                        └ core/collections/collections.service.ts
                                    └─ features/* pages
                                         ├─ core/collections/collections.service.ts ─► HttpClient ─► backend
                                         ├─ core/api/api-error.ts   (errors → messages)

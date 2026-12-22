@@ -20,6 +20,7 @@ import { toApiError } from '../../core/api/api-error';
 import { CollectionChanges } from '../../core/collections/collection-changes';
 import { CollectionsService } from '../../core/collections/collections.service';
 import { ErrorMessage } from '../../shared/ui/error-message/error-message';
+import { Icon } from '../../shared/ui/icon/icon';
 import { LoadingIndicator } from '../../shared/ui/loading-indicator/loading-indicator';
 import { MethodBadge } from '../../shared/ui/method-badge/method-badge';
 import {
@@ -46,6 +47,7 @@ const ALL_VERSIONS = '*';
   imports: [
     DatePipe,
     ErrorMessage,
+    Icon,
     LoadingIndicator,
     MethodBadge,
     RouterLink,
@@ -115,10 +117,16 @@ export class CollectionPage {
     { initialValue: null },
   );
 
+  /** Text to find in request names and paths. */
+  protected readonly text = signal('');
   protected readonly selectedMethods = signal<ReadonlySet<string>>(new Set());
   protected readonly selectedVersion = signal<string | null>(null);
   protected readonly folderId = signal<string | null>(null);
   protected readonly sort = signal<SortOrder>('collection');
+
+  /** The filters panel and the collection's details stay out of the way until asked for. */
+  protected readonly filtersOpen = signal(false);
+  protected readonly aboutOpen = signal(false);
 
   /**
    * Open folders. When a collection loads: its top-level folders and those above the open
@@ -139,17 +147,25 @@ export class CollectionPage {
     return visibleRows(tree, this.expanded(), {
       methods: this.selectedMethods(),
       version: this.selectedVersion(),
+      text: this.text(),
       folderId: this.folderId(),
       sort: this.sort(),
     });
   });
 
-  protected readonly filtering = computed(
+  /** Filters set in the filters panel; the text filter is visible on its own. */
+  protected readonly activeFilterCount = computed(
     () =>
-      this.selectedMethods().size > 0 ||
-      this.selectedVersion() !== null ||
-      this.folderId() !== null,
+      this.selectedMethods().size +
+      (this.selectedVersion() === null ? 0 : 1) +
+      (this.folderId() === null ? 0 : 1),
   );
+
+  protected readonly filtering = computed(
+    () => this.activeFilterCount() > 0 || this.text().trim() !== '',
+  );
+
+  protected readonly anyExpanded = computed(() => this.expanded().size > 0);
 
   constructor() {
     effect(() => {
@@ -188,6 +204,16 @@ export class CollectionPage {
     this.expanded.set(new Set());
   }
 
+  protected toggleAll(): void {
+    if (this.anyExpanded()) this.collapseAll();
+    else this.expandAll();
+  }
+
+  protected onTextInput(event: Event): void {
+    this.text.set((event.target as HTMLInputElement).value);
+    this.openMatchingFolders();
+  }
+
   protected toggleMethod(method: string): void {
     const methods = new Set(this.selectedMethods());
     if (!methods.delete(method)) methods.add(method);
@@ -211,6 +237,7 @@ export class CollectionPage {
   }
 
   protected clearFilters(): void {
+    this.text.set('');
     this.selectedMethods.set(new Set());
     this.selectedVersion.set(null);
     this.folderId.set(null);
@@ -224,7 +251,11 @@ export class CollectionPage {
   private openMatchingFolders(): void {
     const tree = this.tree();
     if (!tree) return;
-    const filter = { methods: this.selectedMethods(), version: this.selectedVersion() };
+    const filter = {
+      methods: this.selectedMethods(),
+      version: this.selectedVersion(),
+      text: this.text(),
+    };
     this.expanded.update((expanded) => new Set([...expanded, ...foldersWithMatches(tree, filter)]));
   }
 

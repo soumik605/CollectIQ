@@ -9,23 +9,40 @@
 } @else if (collection.hasValue()) {
   @let summary = collection.value();
 
-  <header class="summary">
-    <p class="breadcrumb"><a routerLink="/collections">Collections</a></p>
-    <h1>{{ summary.name }}</h1>
-    @if (summary.description) {
-      <p class="description">{{ summary.description }}</p>
+  <header class="page-header">
+    <div class="title-row">
+      <h1>{{ summary.name }}</h1>
+      <button
+        type="button"
+        class="icon-button"
+        aria-label="About this collection"
+        title="About this collection"
+        aria-controls="collection-about"
+        [attr.aria-expanded]="aboutOpen()"
+        [class.on]="aboutOpen()"
+        (click)="aboutOpen.set(!aboutOpen())"
+      >
+        <app-icon name="info" />
+      </button>
+      <p class="stats">
+        {{ summary.request_count }} {{ summary.request_count === 1 ? 'request' : 'requests' }}
+        <span aria-hidden="true">·</span>
+        {{ summary.folder_count }} {{ summary.folder_count === 1 ? 'folder' : 'folders' }}
+      </p>
+    </div>
+    @if (aboutOpen()) {
+      <div class="about" id="collection-about">
+        @if (summary.description) {
+          <p class="description">{{ summary.description }}</p>
+        }
+        <p class="meta">
+          Imported {{ summary.created_at | date: 'medium' }}
+          @if (summary.source_filename) {
+            from <span class="file">{{ summary.source_filename }}</span>
+          }
+        </p>
+      </div>
     }
-    <p class="meta">
-      {{ summary.request_count }} {{ summary.request_count === 1 ? 'request' : 'requests' }} ·
-      @if (summary.archived_count > 0) {
-        {{ summary.archived_count }} archived ·
-      }
-      {{ summary.folder_count }} {{ summary.folder_count === 1 ? 'folder' : 'folders' }} · Imported
-      {{ summary.created_at | date: 'medium' }}
-      @if (summary.source_filename) {
-        from {{ summary.source_filename }}
-      }
-    </p>
   </header>
 
   <div class="workspace">
@@ -34,72 +51,106 @@
         @if (items.value().length === 0) {
           <div class="empty">
             <p class="empty-title">This collection is empty</p>
-            <p>It has no folders or requests. Add requests in Postman, then import it again.</p>
+            <p>Add requests in Postman, then import it again.</p>
           </div>
         } @else {
-          <div class="controls">
-            @if (methods().length > 0) {
-              <div class="methods" role="group" aria-label="Filter by method">
-                @for (method of methods(); track method) {
-                  <button
-                    type="button"
-                    class="chip"
-                    [attr.aria-pressed]="selectedMethods().has(method)"
-                    (click)="toggleMethod(method)"
-                  >
-                    {{ method }}
-                  </button>
-                }
-              </div>
+          <div class="toolbar">
+            <label class="search">
+              <app-icon name="search" [size]="15" />
+              <input
+                type="search"
+                placeholder="Filter requests"
+                aria-label="Filter requests by name or path"
+                [value]="text()"
+                (input)="onTextInput($event)"
+              />
+            </label>
+            <button
+              type="button"
+              class="icon-button filters-toggle"
+              aria-label="Filters"
+              title="Filters"
+              aria-controls="tree-filters"
+              [attr.aria-expanded]="filtersOpen()"
+              [class.on]="filtersOpen()"
+              (click)="filtersOpen.set(!filtersOpen())"
+            >
+              <app-icon name="filter" />
+              @if (activeFilterCount() > 0) {
+                <span class="badge">{{ activeFilterCount() }}</span>
+              }
+            </button>
+            @if (folders().length > 0) {
+              <button
+                type="button"
+                class="icon-button"
+                [attr.aria-label]="anyExpanded() ? 'Collapse all folders' : 'Expand all folders'"
+                [title]="anyExpanded() ? 'Collapse all folders' : 'Expand all folders'"
+                (click)="toggleAll()"
+              >
+                <app-icon [name]="anyExpanded() ? 'collapse' : 'expand'" />
+              </button>
             }
-            <div class="selects">
-              <label>
-                <span>Folder</span>
-                <select [value]="folderId() ?? ''" (change)="selectFolder($event)">
-                  <option value="">All folders</option>
-                  @for (folder of folders(); track folder.id) {
-                    <option [value]="folder.id">{{ folder.label }}</option>
+          </div>
+
+          @if (filtersOpen()) {
+            <div class="filters" id="tree-filters">
+              @if (methods().length > 0) {
+                <div class="methods" role="group" aria-label="Filter by method">
+                  @for (method of methods(); track method) {
+                    <button
+                      type="button"
+                      class="chip"
+                      [attr.aria-pressed]="selectedMethods().has(method)"
+                      (click)="toggleMethod(method)"
+                    >
+                      {{ method }}
+                    </button>
                   }
-                </select>
-              </label>
-              @if (hasVersions()) {
+                </div>
+              }
+              <div class="selects">
+                @if (folders().length > 0) {
+                  <label>
+                    <span>Folder</span>
+                    <select [value]="folderId() ?? ''" (change)="selectFolder($event)">
+                      <option value="">All folders</option>
+                      @for (folder of folders(); track folder.id) {
+                        <option [value]="folder.id">{{ folder.label }}</option>
+                      }
+                    </select>
+                  </label>
+                }
+                @if (hasVersions()) {
+                  <label>
+                    <span>Version</span>
+                    <select
+                      [value]="selectedVersion() ?? allVersions"
+                      (change)="selectVersion($event)"
+                    >
+                      <option [value]="allVersions">All versions</option>
+                      @for (option of versions(); track option.value) {
+                        <option [value]="option.value">
+                          {{ option.label }} ({{ option.requestCount }})
+                        </option>
+                      }
+                    </select>
+                  </label>
+                }
                 <label>
-                  <span>Version</span>
-                  <select
-                    [value]="selectedVersion() ?? allVersions"
-                    (change)="selectVersion($event)"
-                  >
-                    <option [value]="allVersions">All versions</option>
-                    @for (option of versions(); track option.value) {
-                      <option [value]="option.value">
-                        {{ option.label }} ({{ option.requestCount }})
-                      </option>
-                    }
+                  <span>Sort</span>
+                  <select [value]="sort()" (change)="selectSort($event)">
+                    <option value="collection">Collection order</option>
+                    <option value="name">Name</option>
+                    <option value="method">Method</option>
                   </select>
                 </label>
-              }
-              <label>
-                <span>Sort</span>
-                <select [value]="sort()" (change)="selectSort($event)">
-                  <option value="collection">Collection order</option>
-                  <option value="name">Name</option>
-                  <option value="method">Method</option>
-                </select>
-              </label>
-            </div>
-            <div class="tree-actions">
-              <button type="button" class="link" (click)="expandAll()">Expand all</button>
-              <button type="button" class="link" (click)="collapseAll()">Collapse all</button>
+              </div>
               @if (filtering()) {
                 <button type="button" class="link" (click)="clearFilters()">Clear filters</button>
               }
-              @if (summary.archived_count > 0) {
-                <a class="archived-link" routerLink="archived" routerLinkActive="active">
-                  Archived ({{ summary.archived_count }})
-                </a>
-              }
             </div>
-          </div>
+          }
 
           @if (summary.request_count === 0) {
             <p class="note">This collection has folders but no requests.</p>
@@ -107,7 +158,7 @@
 
           @if (rows().length === 0) {
             <div class="empty">
-              <p class="empty-title">No requests match these filters</p>
+              <p class="empty-title">No matching requests</p>
               <button type="button" (click)="clearFilters()">Clear filters</button>
             </div>
           } @else {
@@ -116,7 +167,7 @@
                 *cdkVirtualFor="let row of rows(); trackBy: trackRow"
                 class="row"
                 [style.height.px]="rowHeight"
-                [style.padding-left.rem]="0.5 + row.depth * 1.1"
+                [style.padding-left.rem]="0.5 + row.depth * 1"
               >
                 @if (row.node.item.kind === 'folder') {
                   <button
@@ -125,11 +176,16 @@
                     [attr.aria-expanded]="row.expanded"
                     (click)="toggleFolder(row.node.item.id)"
                   >
-                    <span class="chevron" [class.open]="row.expanded" aria-hidden="true">›</span>
+                    <app-icon
+                      name="chevron-right"
+                      class="chevron"
+                      [class.open]="row.expanded"
+                      [size]="14"
+                    />
                     <span class="name">{{ row.node.item.name || '(unnamed folder)' }}</span>
-                    <span class="count" [class.zero]="row.requestCount === 0">
-                      {{ row.requestCount === 0 ? 'empty' : row.requestCount }}
-                    </span>
+                    <span class="count" [class.zero]="row.requestCount === 0">{{
+                      row.requestCount
+                    }}</span>
                   </button>
                 } @else {
                   <a
@@ -149,6 +205,14 @@
               </div>
             </cdk-virtual-scroll-viewport>
           }
+
+          @if (summary.archived_count > 0) {
+            <a class="archived-link" routerLink="archived" routerLinkActive="active">
+              <app-icon name="archive" [size]="15" />
+              Archived
+              <span class="count">{{ summary.archived_count }}</span>
+            </a>
+          }
         }
       } @else {
         <app-loading-indicator label="Loading requests…" />
@@ -157,9 +221,10 @@
 
     <section class="detail-panel" aria-label="Request">
       @if (!outletActive()) {
-        <div class="empty">
+        <div class="empty placeholder">
+          <app-icon name="pointer" [size]="28" />
           <p class="empty-title">Select a request</p>
-          <p>Choose a request on the left to see its URL, parameters, headers, body and auth.</p>
+          <p>Its details open here.</p>
         </div>
       }
       <router-outlet (activate)="outletActive.set(true)" (deactivate)="outletActive.set(false)" />

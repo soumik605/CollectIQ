@@ -2,12 +2,14 @@
 :root {
   --color-bg: #f6f7f9;
   --color-surface: #ffffff;
-  --color-surface-hover: #eef1f5;
-  --color-border: #dde2e8;
+  --color-surface-hover: #f0f2f5;
+  --color-border: #e3e7ec;
+  --color-border-strong: #cfd5dd;
   --color-text: #1c2430;
   --color-text-muted: #5b6676;
+  --color-text-subtle: #8a94a3;
   --color-primary: #2456d6;
-  --color-primary-soft: #e6edfc;
+  --color-primary-soft: #eaf0fd;
   --color-success: #17703a;
   --color-success-bg: #e3f5e9;
   --color-warning: #7a4b00;
@@ -20,8 +22,14 @@
   --space-2: 0.5rem;
   --space-3: 0.75rem;
   --space-4: 1rem;
+  --space-5: 1.25rem;
   --space-6: 1.5rem;
   --radius: 6px;
+  --radius-lg: 10px;
+
+  --shadow-sm: 0 1px 2px rgb(16 24 40 / 6%);
+  --shadow-md: 0 4px 16px rgb(16 24 40 / 10%);
+  --transition: 150ms ease;
 
   --font-mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
 
@@ -34,6 +42,7 @@
   line-height: 1.5;
   color: var(--color-text);
   background: var(--color-bg);
+  -webkit-font-smoothing: antialiased;
 }
 
 *,
@@ -49,15 +58,24 @@ body {
 // `.button` gives a link the look of a button, for actions that navigate.
 button,
 .button {
-  display: inline-block;
-  padding: var(--space-2) var(--space-4);
-  border: 1px solid var(--color-border);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  padding: 0.4rem var(--space-3);
+  border: 1px solid var(--color-border-strong);
   border-radius: var(--radius);
   background: var(--color-surface);
   color: var(--color-text);
   font: inherit;
+  font-size: 0.875rem;
+  font-weight: 500;
   text-decoration: none;
   cursor: pointer;
+  transition:
+    background-color var(--transition),
+    border-color var(--transition),
+    color var(--transition);
 
   &:hover:not(:disabled) {
     background: var(--color-surface-hover);
@@ -65,7 +83,7 @@ button,
 
   &:disabled {
     cursor: default;
-    opacity: 0.6;
+    opacity: 0.55;
   }
 
   &.primary {
@@ -78,9 +96,61 @@ button,
       filter: brightness(1.1);
     }
   }
+
+  // A borderless button holding just an icon; give it an aria-label.
+  &.icon-button {
+    padding: 0.35rem;
+    border-color: transparent;
+    background: none;
+    color: var(--color-text-muted);
+
+    &:hover:not(:disabled) {
+      background: var(--color-surface-hover);
+      color: var(--color-text);
+    }
+  }
+}
+
+input[type='search'],
+input[type='text'],
+select {
+  padding: 0.4rem var(--space-2);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  font-size: 0.875rem;
+  transition: border-color var(--transition);
+
+  &:hover {
+    border-color: var(--color-text-subtle);
+  }
 }
 
 :focus-visible {
   outline: 2px solid var(--color-primary);
   outline-offset: 2px;
+}
+
+// CDK's virtual scroll lets its content grow as wide as the longest row; keep rows within the
+// viewport so long names are cut with an ellipsis instead.
+.cdk-virtual-scroll-orientation-vertical .cdk-virtual-scroll-content-wrapper {
+  width: 100%;
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+    transform: translateY(2px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    transition-duration: 1ms !important;
+  }
 }

@@ -7,6 +7,7 @@ import {
   forwardRef,
   inject,
   input,
+  linkedSignal,
   signal,
 } from '@angular/core';
 import { rxResource, takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -17,6 +18,7 @@ import { CollectionChanges } from '../../core/collections/collection-changes';
 import type { RequestDetail } from '../../core/collections/collection.models';
 import { CollectionsService } from '../../core/collections/collections.service';
 import { ErrorMessage } from '../../shared/ui/error-message/error-message';
+import { Icon } from '../../shared/ui/icon/icon';
 import { KeyValueTable } from '../../shared/ui/key-value-table/key-value-table';
 import { LoadingIndicator } from '../../shared/ui/loading-indicator/loading-indicator';
 import { MethodBadge } from '../../shared/ui/method-badge/method-badge';
@@ -48,12 +50,16 @@ interface Tab {
 
 const NO_VARIABLES = new Map<string, never>();
 
+/** Descriptions longer than this, or with several lines, start shortened. */
+const SHORT_DESCRIPTION_LENGTH = 160;
+
 /** Everything about the selected request, read from the stored collection. */
 @Component({
   selector: 'app-request-detail-page',
   imports: [
     DatePipe,
     ErrorMessage,
+    Icon,
     KeyValueTable,
     LoadingIndicator,
     MethodBadge,
@@ -97,6 +103,20 @@ export class RequestDetailPage {
   readonly variablesByName = computed(() => {
     const detail = this.detail();
     return detail ? variablesByName(detail.variables) : NO_VARIABLES;
+  });
+
+  /** The version panel and a long description start closed for each request. */
+  protected readonly versionOpen = linkedSignal({
+    source: this.requestId,
+    computation: () => false,
+  });
+  protected readonly descriptionOpen = linkedSignal({
+    source: this.requestId,
+    computation: () => false,
+  });
+  protected readonly descriptionIsLong = computed(() => {
+    const description = this.detail()?.description ?? '';
+    return description.length > SHORT_DESCRIPTION_LENGTH || description.trim().includes('\n');
   });
 
   /** Stays on the same tab when another request is selected, to compare requests. */

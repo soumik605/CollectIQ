@@ -82,9 +82,10 @@ async function open(request: RequestDetail | 'missing' = restoreOrder, { failSav
           .join(' '),
       ),
     );
+  /** Clicks the button whose accessible name (its aria-label, else its text) starts with this. */
   const click = async (label: string) => {
     const target = Array.from(page.querySelectorAll<HTMLElement>('button')).find((button) =>
-      button.textContent.trim().startsWith(label),
+      accessibleName(button).startsWith(label),
     );
     if (!target) throw new Error(`No button labelled "${label}"`);
     target.click();
@@ -101,6 +102,10 @@ async function open(request: RequestDetail | 'missing' = restoreOrder, { failSav
   return { fixture, page, text, panel, rows, click, type, saved, changes };
 }
 
+function accessibleName(element: HTMLElement): string {
+  return element.getAttribute('aria-label') ?? element.textContent.trim();
+}
+
 describe('RequestDetailPage', () => {
   it('shows the overview: folders, name, method, URL and description', async () => {
     const { page, text } = await open();
@@ -109,12 +114,31 @@ describe('RequestDetailPage', () => {
     expect(text('h2')).toBe('Restore order');
     expect(text('.url')).toBe('POST{{baseUrl}}/orders/:orderId/restore?notify={{notify}}');
     expect(text('.description')).toBe('Undo a cancellation.');
+    expect(text('.version-pill')).toBe('v2');
     const actions = Array.from(page.querySelectorAll<HTMLButtonElement>('.actions button'));
-    expect(actions.map((button) => [button.textContent.trim(), button.disabled])).toEqual([
+    expect(actions.map((button) => [accessibleName(button), button.disabled])).toEqual([
       ['Chat with this API', true],
       ['Run this API', true],
       ['Archive', false],
     ]);
+  });
+
+  it('shortens a long description until asked to show all of it', async () => {
+    const { page, click } = await open({ ...restoreOrder, description: 'First line.\nSecond.' });
+    const description = page.querySelector('.description');
+
+    expect(description?.classList).toContain('clamped');
+    await click('Show more');
+    expect(description?.classList).not.toContain('clamped');
+    await click('Show less');
+    expect(description?.classList).toContain('clamped');
+  });
+
+  it('shows a short description in full, without a toggle', async () => {
+    const { page } = await open();
+
+    expect(page.querySelector('.description')?.classList).not.toContain('clamped');
+    expect(page.textContent).not.toContain('Show more');
   });
 
   it('explains each placeholder in its tooltip', async () => {
@@ -252,23 +276,31 @@ describe('RequestDetailPage', () => {
   });
 
   describe('version', () => {
-    it('explains where the version comes from', async () => {
-      const { text } = await open();
+    it('explains where the version comes from in a panel opened from the version pill', async () => {
+      const { page, click, text } = await open();
+      expect(page.querySelector('app-request-version-editor')).toBeNull();
+
+      await click('Version v2');
 
       expect(text('app-request-version-editor .value')).toBe('v2');
       expect(text('app-request-version-editor .explanation')).toBe(
         'Detected v2 from the URL path segment “v2”.',
       );
+
+      await click('Close version details');
+      expect(page.querySelector('app-request-version-editor')).toBeNull();
     });
 
     it('can be corrected, which the collection page hears about', async () => {
       const { click, type, saved, text, changes } = await open();
 
+      await click('Version');
       await click('Change');
       await type(' V3 ');
       await click('Save');
 
       expect(saved).toEqual(['version V3']);
+      expect(text('.version-pill')).toBe('V3');
       expect(text('app-request-version-editor .value')).toBe('V3');
       expect(text('app-request-version-editor .explanation')).toBe(
         'Set by you. Detected v2 from the URL path segment “v2”.',
@@ -283,16 +315,19 @@ describe('RequestDetailPage', () => {
     it('can be marked as unknown', async () => {
       const { click, saved, text } = await open();
 
+      await click('Version');
       await click('Change');
       await click('Mark as unknown');
 
       expect(saved).toEqual(['version null']);
       expect(text('app-request-version-editor .value')).toBe('Unknown');
+      expect(text('.version-pill')).toBe('No version');
     });
 
     it('refuses labels the backend would reject', async () => {
       const { page, click, type, text } = await open();
 
+      await click('Version');
       await click('Change');
       await type('v 2!');
 
@@ -306,6 +341,7 @@ describe('RequestDetailPage', () => {
     it('shows why a change could not be saved', async () => {
       const { click, page } = await open(restoreOrder, { failSaves: true });
 
+      await click('Version');
       await click('Change');
       await click('Mark as unknown');
 
@@ -323,7 +359,7 @@ describe('RequestDetailPage', () => {
       expect(saved).toEqual(['archive']);
       expect(text('.archived')).toContain('Archived');
       expect(text('.archived')).toContain('hidden from browsing and search');
-      expect(page.querySelector('.actions .archive')).toBeNull();
+      expect(page.querySelector('.actions [aria-label="Archive"]')).toBeNull();
       expect(changes.count()).toBe(1);
 
       await click('Restore');
