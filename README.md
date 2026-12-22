@@ -1,0 +1,135 @@
+# CollectIQ
+
+An API documentation and error-debugging copilot. Users import a Postman Collection v2.1 JSON file,
+then browse, search, chat with, edit, generate code for and run its requests.
+
+**Status:** Milestone 1, application and service foundation. Collection import, search, chat and
+execution are not built yet. See the full plan in [docs/project-plan.pdf](docs/project-plan.pdf).
+
+| Service | Stack | Port |
+| --- | --- | --- |
+| `frontend/` | Angular 22 (standalone, zoneless), TypeScript 6.0, SCSS | 4200 |
+| `backend/` | Python 3.13, FastAPI, Pydantic v2, SQLAlchemy 2 (async), Alembic | 8000 |
+| `runner/` | Node.js, TypeScript 6.0, Fastify. Will run Newman from Milestone 7 | 4000 |
+| Database | PostgreSQL (local install) | 5432 |
+
+## Prerequisites
+
+- [uv](https://docs.astral.sh/uv/) 0.13 or newer. It installs Python 3.13 for the backend on its own.
+- Node.js 22.22+, 24.15+ or 26+, with npm.
+- PostgreSQL 16 or newer, running locally. Tested with 17.
+- The [pgvector](https://github.com/pgvector/pgvector) extension, needed from Milestone 3. On
+  macOS: `brew install pgvector`. Nothing uses it yet.
+- `make` and `bash` (included on macOS and Linux).
+
+Everything runs directly on your machine. There is no Docker setup.
+
+## Setup
+
+```bash
+git clone <repo-url> CollectIQ && cd CollectIQ
+cp .env.example .env        # then set DATABASE_URL and TEST_DATABASE_URL for your PostgreSQL
+make install                # backend, runner and frontend dependencies + the pre-commit hook
+make db-setup               # creates both databases and runs the migrations
+make dev                    # starts all three services; Ctrl+C stops them
+```
+
+Then open http://localhost:4200. The status page shows live health for the backend, database and
+runner. The API docs are at http://localhost:8000/api/v1/docs.
+
+With Homebrew PostgreSQL your macOS user name usually works without a password:
+`DATABASE_URL=postgresql+asyncpg://<your-user>@localhost:5432/collectiq`.
+
+## Commands
+
+| Command | What it does |
+| --- | --- |
+| `make install` | Install all dependencies and the git pre-commit hook |
+| `make db-setup` | Create the app and test databases if missing, then run migrations |
+| `make migrate` | Apply database migrations |
+| `make dev` | Start backend, runner and frontend with live reload |
+| `make lint` | All linters, format checks and type checks (Ruff, mypy, ESLint, Prettier, tsc) |
+| `make test` | All test suites (pytest, Vitest). Backend tests need PostgreSQL |
+| `make format` | Auto-format and auto-fix all code |
+
+Each service also runs on its own, for example `cd runner && npm run dev` or
+`cd backend && uv run uvicorn --factory app.main:create_app --reload`.
+
+New migration: `cd backend && uv run alembic revision --autogenerate -m "describe the change"`,
+then read the generated file before committing it.
+
+## Project structure
+
+```
+backend/
+  app/
+    api/            deps.py (shared dependencies, incl. get_current_user) and v1/ routes
+    core/           config, logging, errors, request IDs, middleware
+    db/             declarative base and async session factory
+    models/         SQLAlchemy models
+    schemas/        Pydantic request and response models
+    services/       business logic, called by routes
+    repositories/   database queries, called by services
+    clients/        HTTP clients for other services (the runner)
+  alembic/          migrations
+  scripts/          developer scripts (create_databases)
+  tests/            unit/, api/ and integration/ (real PostgreSQL)
+frontend/src/app/
+  core/             app-wide services: API config, error mapping, health, users
+  shared/           reusable UI: loading indicator, error message
+  layout/           shell, header, sidebar
+  features/         one folder per feature, lazy-loaded (status/)
+runner/
+  src/              config, logger, app, server, routes/, services/
+  test/
+docs/               project plan
+scripts/dev.sh      starts all services for development
+```
+
+## Health checks
+
+| Endpoint | Meaning |
+| --- | --- |
+| `GET :8000/api/v1/health/live` | The backend process is running |
+| `GET :8000/api/v1/health/ready` | PostgreSQL answers (200, or 503 if not). Also reports whether the runner is reachable, without failing on it |
+| `GET :4000/health/live` | The runner process is running |
+
+## Logging and errors
+
+Both the backend and the runner write one JSON object per line to stdout, with `timestamp`,
+`level`, `event` and `request_id`. The backend accepts an `X-Request-ID` header, or creates one,
+returns it in the response and forwards it to the runner, so you can grep one ID across both
+services. Values under keys such as `password`, `token`, `api_key`, `authorization` and `secret`
+are replaced with `[REDACTED]`.
+
+Every error response has the same shape:
+
+```json
+{ "error": { "code": "validation_error", "message": "...", "details": [], "request_id": "..." } }
+```
+
+## Environment variables
+
+All services read the root `.env` file. Real environment variables take precedence.
+
+| Variable | Used by | Default | Description |
+| --- | --- | --- | --- |
+| `APP_ENV` | backend | `development` | `development`, `test` or `production` |
+| `LOG_LEVEL` | backend | `INFO` | `DEBUG`, `INFO`, `WARNING`, `ERROR`, `CRITICAL` |
+| `DATABASE_URL` | backend | required | `postgresql+asyncpg://USER:PASSWORD@HOST:PORT/DB` |
+| `TEST_DATABASE_URL` | backend tests | none | Separate database, **wiped on every test run** |
+| `DB_CONNECT_TIMEOUT_SECONDS` | backend | `5` | PostgreSQL connection timeout |
+| `CORS_ORIGINS` | backend | none | Comma-separated browser origins allowed to call the API |
+| `RUNNER_URL` | backend | `http://localhost:4000` | Where the backend reaches the runner |
+| `RUNNER_TIMEOUT_SECONDS` | backend | `2` | Timeout for calls to the runner |
+| `MAX_UPLOAD_SIZE_MB` | backend | `50` | Largest collection upload accepted (used from collection import) |
+| `GEMINI_API_KEY` | backend | blank | Optional. Leave blank until Milestone 3; the app starts without it |
+| `GEMINI_MODEL` | backend | `gemini-3.8-flash` | Main Gemini model |
+| `GEMINI_FALLBACK_MODEL` | backend | `gemini-3.5-flash-lite` | Used when the main model is rate-limited |
+| `RUNNER_HOST` | runner | `127.0.0.1` | Interface the runner listens on |
+| `RUNNER_PORT` | runner | `4000` | Runner port |
+| `RUNNER_LOG_LEVEL` | runner | `info` | `fatal`, `error`, `warn`, `info`, `debug`, `trace` |
+
+The frontend's API URL is set at build time in `frontend/src/environments/`.
+
+`.env` is git-ignored. Never commit real credentials.
