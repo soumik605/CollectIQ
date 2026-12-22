@@ -69,6 +69,36 @@ class InvalidCollectionError(AppError):
     code = "invalid_collection"
 
 
+# AI errors. Before a chat answer starts streaming they are JSON responses like any other;
+# once it streams, the same code and message arrive as an "error" event.
+
+
+class EmbeddingError(AppError):
+    """The local embedding model could not be loaded or used."""
+
+    status_code = HTTPStatus.SERVICE_UNAVAILABLE
+    code = "embedding_unavailable"
+
+
+class ChatNotConfiguredError(AppError):
+    status_code = HTTPStatus.SERVICE_UNAVAILABLE
+    code = "chat_not_configured"
+
+
+class ModelRateLimitedError(AppError):
+    """Gemini's rate limit was reached on the main and the fallback model, after retries."""
+
+    status_code = HTTPStatus.TOO_MANY_REQUESTS
+    code = "rate_limited"
+
+
+class ModelFailedError(AppError):
+    """Gemini could not answer: a bad key, an unknown model, a timeout or a server error."""
+
+    status_code = HTTPStatus.BAD_GATEWAY
+    code = "model_error"
+
+
 def error_response(
     status_code: int,
     code: str,
@@ -76,15 +106,22 @@ def error_response(
     details: list[dict[str, Any]] | None = None,
 ) -> JSONResponse:
     request_id = get_request_id()
-    body = ErrorResponse(
-        error=ErrorBody(code=code, message=message, details=details, request_id=request_id)
-    )
     headers = {REQUEST_ID_HEADER: request_id} if request_id else None
     return JSONResponse(
         status_code=status_code,
-        content=body.model_dump(exclude_none=True),
+        content=error_body(code, message, details),
         headers=headers,
     )
+
+
+def error_body(
+    code: str, message: str, details: list[dict[str, Any]] | None = None
+) -> dict[str, Any]:
+    """The JSON every error is sent as, also inside streamed responses."""
+    body = ErrorResponse(
+        error=ErrorBody(code=code, message=message, details=details, request_id=get_request_id())
+    )
+    return body.model_dump(exclude_none=True)
 
 
 def internal_error_response() -> JSONResponse:

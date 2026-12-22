@@ -43,10 +43,11 @@
         <div class="actions">
           <button
             type="button"
-            class="icon-button"
+            class="icon-button chat-toggle"
             aria-label="Chat with this API"
-            title="Chat with this API: coming in a later version"
-            disabled
+            title="Ask about this API"
+            [attr.aria-pressed]="chatOpen()"
+            (click)="chatOpen.set(!chatOpen())"
           >
             <app-icon name="chat" [size]="17" />
           </button>
@@ -242,6 +243,15 @@
       }
     </section>
   </article>
+
+  @if (chatOpen()) {
+    <app-request-chat
+      [collectionId]="collectionId()"
+      [requestId]="requestId()"
+      [requestName]="detail.name"
+      (closed)="chatOpen.set(false)"
+    />
+  }
 } @else {
   <app-loading-indicator label="Loading request…" />
 }

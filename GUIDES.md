@@ -35,4 +35,6 @@ The full product plan, milestone by milestone, is in [docs/project-plan.pdf](doc
 | **Table / row / column** | A database table is like a spreadsheet: rows are records, columns are fields |
 | **Migration** | A small Python file that changes the database structure (adds a table or column) |
 | **Virtual environment** | A private folder of Python packages for one project, so projects do not clash |
-| **Milestone (M1, M2…)** | A stage of the project plan. M1 and M2 are done; M3 (search and AI chat) is next |
+| **Milestone (M1, M2…)** | A stage of the project plan. M1 and M2 are done; M3 (search and AI chat) is in progress: chat about one request works |
+| **RAG** | "Retrieval-augmented generation": before asking the AI, find the few pieces of text that answer the question and send only those with it |
+| **Embedding** | A list of numbers that describes what a text means. Texts with close meanings get close numbers, which is how the chat finds the right pieces |

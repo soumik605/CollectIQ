@@ -24,6 +24,7 @@ There is no Docker. Everything runs directly on your computer.
 | --- | --- |
 | **Git** | To download the project and track changes |
 | **PostgreSQL 16 or newer** | The database where collections are stored |
+| **pgvector** | A PostgreSQL extension that stores and searches embeddings (lists of numbers that describe what a text means). The chat uses it to find the parts of a request that fit a question |
 | **uv** | A Python tool. It installs Python 3.13 for you, creates the project's **virtual environment** and installs the Python packages into it |
 | **Node.js 22.22+ (or 24.15+, or 26+)** with npm | Runs the Angular frontend and the runner |
 | A code editor | VS Code is a good choice |
@@ -68,6 +69,40 @@ If `node --version` does not work afterwards, follow the hint Homebrew printed a
    ```powershell
    Set-ExecutionPolicy -Scope CurrentUser -ExecutionPolicy RemoteSigned
    ```
+
+### pgvector: the vector search extension
+
+pgvector must be built for **your** PostgreSQL version. Install it after PostgreSQL.
+
+**macOS.** Homebrew's `pgvector` package only fits Homebrew's newest PostgreSQL. With
+`postgresql@18` or newer, `brew install pgvector` is enough. With `postgresql@17`, build it
+yourself (Xcode's command line tools are needed; macOS offers to install them if they are
+missing):
+
+```bash
+cd /tmp
+git clone --depth 1 --branch v1.0.0 https://github.com/pgvector/pgvector.git
+cd pgvector
+export PG_CONFIG=/opt/homebrew/opt/postgresql@17/bin/pg_config
+make
+make install
+```
+
+**Windows.** Install **Visual Studio Build Tools** with the "Desktop development with C++"
+workload (https://visualstudio.microsoft.com/downloads/). Then open **x64 Native Tools Command
+Prompt for VS** *as administrator* and run (change `17` to your PostgreSQL version):
+
+```bat
+set "PGROOT=C:\Program Files\PostgreSQL\17"
+cd %TEMP%
+git clone --depth 1 --branch v1.0.0 https://github.com/pgvector/pgvector.git
+cd pgvector
+nmake /F Makefile.win
+nmake /F Makefile.win install
+```
+
+You do not need to enable the extension yourself: the migrations run
+`CREATE EXTENSION IF NOT EXISTS vector` in each database.
 
 ### Check the tools (both systems)
 
@@ -125,7 +160,15 @@ postgresql+asyncpg://USER:PASSWORD@localhost:5432/DATABASE_NAME
   If your password contains special characters such as `@`, `:` or `/`, replace them with their
   URL codes (`@` → `%40`, `:` → `%3A`, `/` → `%2F`).
 
-Leave the other values as they are. `GEMINI_API_KEY` can stay empty until Milestone 3.
+Leave the other values as they are.
+
+**For the chat**, set `GEMINI_API_KEY` to a key from Google AI Studio
+(https://aistudio.google.com/apikey). Without it, everything else works and the chat panel says
+that chat is not set up. Never commit this key: `.env` is ignored by Git.
+
+> The first chat question downloads the small embedding model `all-MiniLM-L6-v2` (about 90 MB)
+> into your user's Hugging Face cache. That first answer takes a little longer; later ones do
+> not, and no internet is needed for embeddings after that.
 
 > **Careful:** the **test** database (`collectiq_test`) is **wiped** every time the backend tests
 > run. Never point `TEST_DATABASE_URL` at a database whose data you want to keep.
@@ -275,6 +318,8 @@ you save a file, so you rarely need to restart anything by hand.
 2. Upload one of the example files in the project's `samples/` folder, for example
    `samples/4-hard-banking-payments.postman_collection.json`.
 3. Click **Open collection**, then click any request in the tree.
+4. Click the **chat** button at the top right of the request and ask, for example, "Which fields
+   are required?" (needs `GEMINI_API_KEY`).
 
 ### Stop everything
 
@@ -341,3 +386,7 @@ automatically.
 | `npm ci` fails with an engine error | Your Node.js is too old. Install the current LTS from https://nodejs.org |
 | `ModuleNotFoundError: No module named 'app'` | Run backend commands from inside the `backend/` folder |
 | Imported collections show no API versions | Run `uv run python -m app.commands.detect_versions` in `backend/` |
+| `alembic upgrade head` fails with `extension "vector" is not available` | pgvector is not installed for this PostgreSQL version. Follow "pgvector" in step 1 |
+| Chat says "AI chat is not set up" | Set `GEMINI_API_KEY` in `.env`, then restart the backend |
+| Chat says Gemini is busy | The free tier allows only a few requests a minute. Wait a minute and click **Try again** |
+| The first chat answer is slow, or fails offline | The embedding model is being downloaded (once). Check the internet connection |

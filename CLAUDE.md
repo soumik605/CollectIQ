@@ -13,7 +13,9 @@ Done so far: all of Milestone 1 (service foundation, import with validation, par
 folders and requests), and from Milestone 2 the collection explorer (`collection_service.py`,
 frontend `features/collections/`), the API detail view (`app/postman/request_view.py`, frontend
 `features/request-detail/`), and version grouping and temporary archive
-(`app/postman/versions.py`). Next up: Milestone 3, RAG document preparation and indexing.
+(`app/postman/versions.py`). From Milestone 3: RAG document preparation, on-demand indexing and
+chat about one selected API (`app/rag/`, `knowledge_service.py`, `api_chat_service.py`, frontend
+`features/request-chat/`). Next up: semantic search and collection-wide chat.
 
 ## Layout
 
@@ -97,6 +99,28 @@ If a virtualenv is active globally (for example from pyenv), `uv` warns that it 
   which makes the page reload its tree and counts.
 - In the frontend, show text that may hold placeholders with `app-variable-text`, and values that
   may be secrets with `app-secret-value` (masked until shown).
+- Show Markdown (chat answers) with `app-markdown`, which binds through Angular's sanitizer; never
+  bypass the sanitizer.
+
+## RAG and chat
+
+- Every text that may reach Gemini or an embedding is built in `app/rag/documents.py` from parsed
+  data and passes through `app/rag/redaction.py`. Questions and history are redacted again in
+  `app/rag/prompts.py`. Add a redaction test for every new kind of secret.
+- Documents are derived data in `knowledge_documents`. They are rebuilt when `source_hash`
+  changes; raise `DOCUMENT_FORMAT` in `documents.py` whenever their text changes, so stored
+  documents are rebuilt.
+- Embeddings are local (`SentenceTransformerEmbedder`, 384 dimensions). Retrieval for one API
+  uses exact IDs (the request, its folders, its collection) plus pgvector distance among that
+  request's detail documents only. Context and history have character budgets in `prompts.py`.
+- Gemini is reached only through `ChatModels` (`app/clients/gemini.py`, LangChain). Fall back to
+  the second model only before any text was streamed. Map provider errors with
+  `_as_app_error`; never show provider messages to users.
+- Chat answers stream as SSE (`token`, `done`, `error`); errors before the stream starts are
+  normal JSON errors. A turn's two messages are saved together, only after a complete answer.
+- Tests override `get_embedder` and `get_chat_models` with fakes, and the test settings clear
+  `GEMINI_API_KEY`, so tests never download a model or call Gemini. The test database needs
+  pgvector.
 
 ## Frontend conventions
 

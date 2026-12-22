@@ -15,8 +15,10 @@ const ICONS = {
   panel: ['M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z', 'M9 3v18'],
   play: ['M7 4v16l13-8Z'],
   pointer: ['M5 4l6.5 16 2.4-6.6L20.5 11Z'],
+  send: ['M21 3 10 14', 'M21 3l-6.5 18-4.5-7-7-4.5Z'],
   search: ['M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14Z', 'm20 20-4-4'],
   status: ['M3 12h4l3-8 4 16 3-8h4'],
+  trash: ['M4 7h16', 'M9 7V4h6v3', 'M6 7l1 13h10l1-13'],
 } as const satisfies Record<string, readonly string[]>;
 
 export type IconName = keyof typeof ICONS;

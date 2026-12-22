@@ -13,6 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import NotFoundError
 from app.core.logging import get_logger
+from app.models.collection import Collection
 from app.models.collection_item import CollectionItem
 from app.models.user import User
 from app.postman.models import ItemKind, RequestView
@@ -29,6 +30,7 @@ logger = get_logger(__name__)
 
 @dataclass(frozen=True)
 class RequestDetail:
+    collection: Collection
     item: CollectionItem
     folders: list[CollectionItem]  # outermost first
     view: RequestView
@@ -71,7 +73,7 @@ async def get_request(
         raise NotFoundError("This request does not exist in the collection.")
     folders = await repository.folders_above(item)
     view = describe_request(found.collection.raw, [folder.raw for folder in folders], item.raw)
-    return RequestDetail(item=item, folders=folders, view=view)
+    return RequestDetail(collection=found.collection, item=item, folders=folders, view=view)
 
 
 async def list_archived(

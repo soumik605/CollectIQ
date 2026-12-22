@@ -231,3 +231,8 @@ button.link {
     color: var(--color-danger);
   }
 }
+
+.chat-toggle[aria-pressed='true'] {
+  background: var(--color-primary-soft);
+  color: var(--color-primary);
+}

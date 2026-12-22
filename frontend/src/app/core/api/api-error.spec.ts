@@ -10,7 +10,11 @@ describe('toApiError', () => {
       error: { error: { code: 'not_found', message: 'No such API.', request_id: 'req-9' } },
     });
 
-    expect(toApiError(error)).toEqual({ message: 'No such API.', requestId: 'req-9' });
+    expect(toApiError(error)).toEqual({
+      message: 'No such API.',
+      code: 'not_found',
+      requestId: 'req-9',
+    });
   });
 
   it('turns error details into readable lines', () => {
@@ -39,6 +43,13 @@ describe('toApiError', () => {
     const error = new HttpErrorResponse({ status: 0 });
 
     expect(toApiError(error).message).toContain('Cannot reach the backend');
+  });
+
+  it('reads error JSON that arrived as text', () => {
+    const body = JSON.stringify({ error: { code: 'rate_limited', message: 'Busy.' } });
+    const error = new HttpErrorResponse({ status: 429, error: body });
+
+    expect(toApiError(error)).toEqual({ message: 'Busy.', code: 'rate_limited' });
   });
 
   it('falls back to the status code for unexpected bodies', () => {

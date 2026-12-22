@@ -4,8 +4,9 @@ An API documentation and error-debugging copilot. Users import a Postman Collect
 then browse, search, chat with, edit, generate code for and run its requests.
 
 **Status:** Milestones 1 and 2 are done: import with validation, the collection explorer, the
-request detail view, and version grouping with a temporary archive. Search, chat, editing and
-execution are not built yet; Milestone 3 (RAG indexing) is next. See the full plan in
+request detail view, and version grouping with a temporary archive. From Milestone 3, chat about
+one selected request works (RAG over that request, its folders and its collection). Search,
+collection-wide chat, editing and execution are not built yet. See the full plan in
 [docs/project-plan.pdf](docs/project-plan.pdf).
 
 **New to the project?** Start with the beginner guides in [GUIDES.md](GUIDES.md): plain-language
@@ -24,8 +25,10 @@ and the Python models.
 - [uv](https://docs.astral.sh/uv/) 0.13 or newer. It installs Python 3.13 for the backend on its own.
 - Node.js 22.22+, 24.15+ or 26+, with npm.
 - PostgreSQL 16 or newer, running locally. Tested with 17.
-- The [pgvector](https://github.com/pgvector/pgvector) extension, needed from Milestone 3. On
-  macOS: `brew install pgvector`. Nothing uses it yet.
+- The [pgvector](https://github.com/pgvector/pgvector) extension, installed for your PostgreSQL
+  version: the migrations need it. Homebrew's `pgvector` bottle only fits Homebrew's newest
+  PostgreSQL; for `postgresql@17`, build it from source. See
+  [02-setup-and-run.md](02-setup-and-run.md#pgvector-the-vector-search-extension).
 - `make` and `bash` (included on macOS and Linux).
 
 Everything runs directly on your machine. There is no Docker setup.
@@ -166,6 +169,39 @@ change, need detection run again. Versions that users set are kept:
 cd backend && uv run python -m app.commands.detect_versions
 ```
 
+## Chat about one request
+
+The chat button on a request opens a side panel. Questions are answered by Gemini from that
+request's documents only, plus its folders and collection; other requests are never sent.
+
+1. **Documents.** `app/rag/documents.py` turns the request into a primary document (method, URL,
+   description, parameters, headers, body, resolved auth, scripts and examples in short form)
+   and detail documents for long parts. Folders and the collection get their own documents.
+   Every value is passed through `app/rag/redaction.py` first: secret-looking names and values,
+   tokens, keys and passwords become `[redacted]`; `{{variables}}` are kept.
+2. **Indexing.** On the first question, and again only when the request, its folders, its
+   collection or its version change (a hash per source), the documents are embedded locally
+   with Sentence Transformers and stored in `knowledge_documents` (pgvector). No Gemini quota is
+   used for indexing.
+3. **Answering.** The primary, folder and collection documents, plus the detail documents
+   closest to the question, fill a context of at most 12,000 characters. Recent history is
+   added within its own budget. The question and history are redacted too. Gemini is told to
+   use only the context, to start general advice with "General suggestion:", and to say when
+   the collection does not document something.
+4. **Streaming.** The answer streams as Server-Sent Events. If the main model is rate-limited
+   or unavailable before any text was sent, the fallback model answers. Both messages are saved
+   only once the answer is complete, so a failed answer can simply be asked again.
+
+| Endpoint | Does |
+| --- | --- |
+| `GET .../requests/{request_id}/chat` | The saved conversation, oldest message first |
+| `POST .../requests/{request_id}/chat` | Asks `{"message": "..."}`. Streams `token` events (`{"text"}`), then `done` (`{"question", "answer"}`) or `error` (the usual error JSON) |
+| `DELETE .../requests/{request_id}/chat` | Deletes the conversation |
+
+Errors before the answer starts are ordinary JSON errors: 404 for an unknown request, 503
+`chat_not_configured` without `GEMINI_API_KEY`, 503 `embedding_unavailable` when the embedding
+model cannot load. During the stream, `rate_limited` and `model_error` arrive as `error` events.
+
 ## How a collection is stored
 
 | Where | What |
@@ -213,9 +249,13 @@ All services read the root `.env` file. Real environment variables take preceden
 | `RUNNER_URL` | backend | `http://localhost:4000` | Where the backend reaches the runner |
 | `RUNNER_TIMEOUT_SECONDS` | backend | `2` | Timeout for calls to the runner |
 | `MAX_UPLOAD_SIZE_MB` | backend | `50` | Largest collection accepted by import, uploaded or pasted. The frontend's `maxUploadSizeMb` in `src/environments/` should match |
-| `GEMINI_API_KEY` | backend | blank | Optional. Leave blank until Milestone 3; the app starts without it |
+| `GEMINI_API_KEY` | backend | blank | Needed for chat. The app starts without it; chat then says it is not set up |
 | `GEMINI_MODEL` | backend | `gemini-3.8-flash` | Main Gemini model |
-| `GEMINI_FALLBACK_MODEL` | backend | `gemini-3.5-flash-lite` | Used when the main model is rate-limited |
+| `GEMINI_FALLBACK_MODEL` | backend | `gemini-3.5-flash-lite` | Used when the main model is rate-limited or unavailable |
+| `GEMINI_TIMEOUT_SECONDS` | backend | `60` | Timeout for one Gemini call |
+| `GEMINI_MAX_RETRIES` | backend | `2` | Retries with backoff on rate limits and server errors, before the fallback model |
+| `EMBEDDING_MODEL` | backend | `sentence-transformers/all-MiniLM-L6-v2` | Local embedding model, downloaded on first use. Must produce 384-dimension vectors |
+| `CHAT_HISTORY_MESSAGES` | backend | `10` | Earlier messages sent with each new chat question |
 | `RUNNER_HOST` | runner | `127.0.0.1` | Interface the runner listens on |
 | `RUNNER_PORT` | runner | `4000` | Runner port |
 | `RUNNER_LOG_LEVEL` | runner | `info` | `fatal`, `error`, `warn`, `info`, `debug`, `trace` |

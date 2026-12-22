@@ -22,6 +22,7 @@ import { Icon } from '../../shared/ui/icon/icon';
 import { KeyValueTable } from '../../shared/ui/key-value-table/key-value-table';
 import { LoadingIndicator } from '../../shared/ui/loading-indicator/loading-indicator';
 import { MethodBadge } from '../../shared/ui/method-badge/method-badge';
+import { RequestChat } from '../request-chat/request-chat';
 import { scopeLabel, variablesByName } from '../../shared/ui/variable-text/placeholders';
 import { VARIABLE_SOURCE, VariableText } from '../../shared/ui/variable-text/variable-text';
 import { type ViewMode, ViewSwitch } from '../../shared/ui/view-switch/view-switch';
@@ -65,6 +66,7 @@ const SHORT_DESCRIPTION_LENGTH = 160;
     MethodBadge,
     RequestAuthView,
     RequestBodyView,
+    RequestChat,
     RequestVersionEditor,
     VariableText,
     ViewSwitch,
@@ -118,6 +120,9 @@ export class RequestDetailPage {
     const description = this.detail()?.description ?? '';
     return description.length > SHORT_DESCRIPTION_LENGTH || description.trim().includes('\n');
   });
+
+  /** The chat panel stays open when another request is selected; each has its own chat. */
+  protected readonly chatOpen = signal(false);
 
   /** Stays on the same tab when another request is selected, to compare requests. */
   protected readonly tab = signal<TabId>('params');

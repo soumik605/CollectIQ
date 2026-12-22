@@ -1,0 +1,124 @@
+<header class="head">
+  <div class="titles">
+    <h2 id="chat-title">Ask about this API</h2>
+    <p class="subtitle">{{ requestName() || '(unnamed request)' }}</p>
+  </div>
+  @if (messages().length > 0 && !answering()) {
+    <button
+      type="button"
+      class="icon-button"
+      aria-label="Clear conversation"
+      title="Clear conversation"
+      [attr.aria-pressed]="confirmingClear()"
+      (click)="confirmingClear.set(!confirmingClear())"
+    >
+      <app-icon name="trash" [size]="16" />
+    </button>
+  }
+  <button
+    type="button"
+    class="icon-button"
+    aria-label="Close chat"
+    title="Close (Esc)"
+    (click)="closed.emit()"
+  >
+    <app-icon name="close" [size]="16" />
+  </button>
+</header>
+
+@if (confirmingClear()) {
+  <div class="confirm" role="alert">
+    <p>Delete this conversation?</p>
+    <button type="button" class="danger" (click)="clear()">Delete</button>
+    <button type="button" (click)="confirmingClear.set(false)">Cancel</button>
+  </div>
+  @if (clearError(); as error) {
+    <app-error-message
+      title="The conversation could not be deleted"
+      [message]="error.message"
+      [requestId]="error.requestId"
+      [canRetry]="false"
+    />
+  }
+}
+
+<div class="messages" #scroller>
+  @if (historyError(); as error) {
+    <app-error-message
+      title="The conversation could not be loaded"
+      [message]="error.message"
+      [requestId]="error.requestId"
+      (retry)="history.reload()"
+    />
+  } @else if (history.isLoading()) {
+    <app-loading-indicator label="Loading conversation…" />
+  } @else {
+    <ol class="log" aria-label="Conversation" aria-live="polite">
+      @for (message of messages(); track message.id) {
+        <li class="message" [class]="message.role">
+          @if (message.role === 'user') {
+            {{ message.content }}
+          } @else {
+            <app-markdown [text]="message.content" />
+          }
+        </li>
+      }
+      @if (pending(); as turn) {
+        <li class="message user">{{ turn.question }}</li>
+        @if (turn.error; as error) {
+          <li class="failed">
+            <app-error-message
+              [title]="error.code === 'rate_limited' ? 'Gemini is busy' : 'No answer'"
+              [message]="error.message"
+              [requestId]="error.requestId"
+              [canRetry]="error.code !== 'chat_not_configured'"
+              (retry)="retry()"
+            />
+          </li>
+        } @else if (turn.answer) {
+          <li class="message assistant"><app-markdown [text]="turn.answer" /></li>
+        } @else {
+          <li class="message assistant thinking">
+            <span class="dot"></span><span class="dot"></span><span class="dot"></span>
+            <span class="visually-hidden">Thinking…</span>
+          </li>
+        }
+      }
+    </ol>
+
+    @if (messages().length === 0 && !pending()) {
+      <div class="intro">
+        <p>
+          Ask how to call this request, what it needs, or why it fails. Answers use only this
+          request, its folders and its collection.
+        </p>
+        <ul class="suggestions" aria-label="Suggested questions">
+          @for (suggestion of suggestions; track suggestion) {
+            <li>
+              <button type="button" class="suggestion" (click)="send(suggestion)">
+                {{ suggestion }}
+              </button>
+            </li>
+          }
+        </ul>
+      </div>
+    }
+  }
+</div>
+
+<form class="composer" (submit)="$event.preventDefault(); send()">
+  <textarea
+    #question
+    rows="1"
+    placeholder="Ask about this API…"
+    aria-label="Your question"
+    [attr.maxlength]="maxLength"
+    [value]="draft()"
+    (input)="onInput($event)"
+    (keydown)="onKeydown($event)"
+  ></textarea>
+  <button type="submit" class="primary send" aria-label="Send" [disabled]="!canSend()">
+    <app-icon name="send" [size]="16" />
+  </button>
+</form>
+<p class="note">Secrets are removed before anything is sent to Gemini. Check important answers.</p>

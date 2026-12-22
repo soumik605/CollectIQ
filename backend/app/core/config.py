@@ -36,10 +36,19 @@ class Settings(BaseSettings):
     runner_url: AnyHttpUrl = AnyHttpUrl("http://localhost:4000")
     runner_timeout_seconds: float = Field(default=2.0, gt=0)
 
-    # LLM configuration. Gemini is first used in Milestone 3; the app must start without a key.
+    # LLM configuration. The app starts without a key; chat then explains that it is not set up.
     gemini_api_key: SecretStr | None = None
     gemini_model: str = "gemini-3.8-flash"
     gemini_fallback_model: str = "gemini-3.5-flash-lite"
+    gemini_timeout_seconds: float = Field(default=60.0, gt=0)
+    # Retries with backoff on rate limits and server errors, before trying the fallback model.
+    gemini_max_retries: int = Field(default=2, ge=0)
+
+    # Local Sentence Transformers model for embeddings. Its vectors must have 384 dimensions,
+    # the size of the knowledge_documents.embedding column.
+    embedding_model: str = "sentence-transformers/all-MiniLM-L6-v2"
+    # How many earlier messages of a conversation are sent with a new question.
+    chat_history_messages: int = Field(default=10, ge=0)
 
     max_upload_size_mb: int = Field(default=50, gt=0)
 

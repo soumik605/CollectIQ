@@ -35,6 +35,8 @@ def test_settings() -> Settings:
             "app_env": "test",
             "database_url": settings.test_database_url,
             "cors_origins": ["http://localhost:4200"],
+            # Tests never call Gemini: chat tests replace the models with fakes.
+            "gemini_api_key": None,
         }
     )
 

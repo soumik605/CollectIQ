@@ -170,11 +170,12 @@ The server program **uvicorn** calls `create_app()` and listens on port 8000.
 
 | File | What it does |
 | --- | --- |
-| [deps.py](backend/app/api/deps.py) | **Dependencies** that route handlers ask for: `DbSession` (a database session for this request), `RunnerClient`, `AppSettings` and `CurrentUser` |
+| [deps.py](backend/app/api/deps.py) | **Dependencies** that route handlers ask for: `DbSession` (a database session for this request), `RunnerClient`, `AppSettings`, `CurrentUser`, and for chat `SessionFactory`, `EmbedderDep` and `ChatModelsDep` (tests replace the last two with fakes) |
 | [v1/router.py](backend/app/api/v1/router.py) | Collects the routers of every feature into one `api_router` |
 | [v1/routes/health.py](backend/app/api/v1/routes/health.py) | `GET /health/live` and `GET /health/ready` |
 | [v1/routes/users.py](backend/app/api/v1/routes/users.py) | `GET /users/me`: the current user (shown in the sidebar) |
 | [v1/routes/collections.py](backend/app/api/v1/routes/collections.py) | Every collection endpoint: import, list, get, items, archived, request detail, archive, restore, set/reset version |
+| [v1/routes/api_chat.py](backend/app/api/v1/routes/api_chat.py) | Chat about one request: get the conversation, ask a question (the answer streams as Server-Sent Events), delete the conversation |
 
 **Problem solved by `deps.py`:** each handler just declares what it needs (`session: DbSession,
 user: CurrentUser`) and FastAPI provides it. `get_current_user` is the **only** place that decides
@@ -191,6 +192,7 @@ function.
 | [collection.py](backend/app/schemas/collection.py) | `PastedCollectionRequest`, `CollectionSummary`, `CollectionImportResponse`, `CollectionItemSummary`, `ArchivedRequestSummary`, `RequestVersion`, `RequestDetail`, `VersionAssignment` |
 | [health.py](backend/app/schemas/health.py) | `LivenessResponse`, `DependencyCheck`, `ReadinessChecks`, `ReadinessResponse` |
 | [user.py](backend/app/schemas/user.py) | `UserRead` |
+| [chat.py](backend/app/schemas/chat.py) | `ChatQuestion`, `ChatMessageRead`, `ChatHistory` |
 | [error.py](backend/app/schemas/error.py) | `ErrorBody`, `ErrorResponse` (documents the error format) |
 
 **Problem solved:** these are **Pydantic** models. FastAPI uses them to **check** incoming JSON
@@ -204,6 +206,8 @@ fields never leak by accident. Every class is described in [Python models](06-py
 | --- | --- |
 | [collection_import_service.py](backend/app/services/collection_import_service.py) | The import pipeline: size check → decode text → parse JSON → check it is Postman v2.1 → validate against the official schema → parse into folders and requests → detect versions → save everything in **one transaction** |
 | [collection_service.py](backend/app/services/collection_service.py) | Reading and organising: list collections, get one, list its tree items, get one request with everything it inherits, list archived requests, archive/restore, set/reset a version, detect versions again |
+| [knowledge_service.py](backend/app/services/knowledge_service.py) | RAG indexing and retrieval for one request: builds its documents, embeds only those whose source changed, and picks the documents that answer a question |
+| [api_chat_service.py](backend/app/services/api_chat_service.py) | One chat turn: index the request, retrieve its context, build the prompt, stream Gemini's answer (with the fallback model), then save both messages |
 | [health_service.py](backend/app/services/health_service.py) | Checks the database (`SELECT 1`) and the runner, at the same time |
 | [user_service.py](backend/app/services/user_service.py) | Finds the built-in default user |
 
@@ -217,6 +221,8 @@ thread (`asyncio.to_thread`) so the server keeps answering other requests meanwh
 | --- | --- |
 | [collection_repository.py](backend/app/repositories/collection_repository.py) | Add a collection; bulk-load its items with PostgreSQL `COPY` (tens of thousands of rows in under a second); list and get collections with their counts; list tree items (leaving out archived requests); get one item; find the folders above an item (a recursive SQL query); list archived requests and folders; store detected versions in one statement |
 | [user_repository.py](backend/app/repositories/user_repository.py) | Find a user by email; add a user |
+| [knowledge_repository.py](backend/app/repositories/knowledge_repository.py) | Store and replace a request's documents; read their hashes; fetch context documents; find the detail documents closest to a question (pgvector cosine distance) |
+| [conversation_repository.py](backend/app/repositories/conversation_repository.py) | Find, add and delete a conversation; read its messages |
 
 **Problem solved:** database code is in one place, so queries can be tuned (or the database
 changed) without touching business logic. Repositories never commit; the service does.
@@ -230,6 +236,8 @@ changed) without touching business logic. Repositories never commit; the service
 | [models/user.py](backend/app/models/user.py) | `User` → table `users` |
 | [models/collection.py](backend/app/models/collection.py) | `Collection` → table `collections`, and `ImportSource` (file or paste) |
 | [models/collection_item.py](backend/app/models/collection_item.py) | `CollectionItem` → table `collection_items` (folders and requests) |
+| [models/knowledge_document.py](backend/app/models/knowledge_document.py) | `KnowledgeDocument` → table `knowledge_documents` (RAG documents with their embeddings) |
+| [models/conversation.py](backend/app/models/conversation.py) | `Conversation` and `ChatMessage` → tables `conversations` and `chat_messages` |
 | [models/\_\_init\_\_.py](backend/app/models/__init__.py) | Imports all models so Alembic can see every table |
 
 These are **SQLAlchemy** classes. SQLAlchemy is an ORM: it lets Python code work with rows as
@@ -249,10 +257,22 @@ databases. That makes it simple to test with plain inputs and outputs.
 | [request_view.py](backend/app/postman/request_view.py) | `describe_request()`: combines a request with its folders and collection to say which auth, scripts and variables apply, and where each one comes from | The detail view can say "auth inherited from folder Admin" |
 | [versions.py](backend/app/postman/versions.py) | `detect_versions()`: finds a request's API version from its URL, name or folder name; `normalize_version()` writes "V2" and "2" as "v2" | Grouping by version, using clear evidence only |
 
+#### `app/rag/`: preparing what the AI may read
+
+Like `postman/`, this folder has no HTTP or database code, so it is easy to test.
+
+| File | What it does | Problem it solves |
+| --- | --- | --- |
+| [redaction.py](backend/app/rag/redaction.py) | `redact_text`, `redact_value`, `redact_json_text`: replace tokens, keys, passwords and secret-looking values with `[redacted]`, keeping `{{variables}}` | Nothing secret reaches Gemini or the embeddings |
+| [documents.py](backend/app/rag/documents.py) | Turns a request (with what it inherits), a folder or a collection into short text documents; long parts become extra "detail" documents; `source_hash` fingerprints the source | The AI reads clean, compact text instead of raw JSON |
+| [embeddings.py](backend/app/rag/embeddings.py) | `SentenceTransformerEmbedder`: turns texts into 384 numbers each, on your computer | Indexing costs no Gemini quota |
+| [prompts.py](backend/app/rag/prompts.py) | The chat rules and `api_chat_messages`: rules + context + recent history + question, within fixed size budgets | Answers stick to the collection and say when something is not documented |
+
 #### `app/clients/`, `app/commands/`, `scripts/`
 
 | File | What it does |
 | --- | --- |
+| [clients/gemini.py](backend/app/clients/gemini.py) | Creates the main and fallback Gemini chat models (LangChain's `ChatGoogleGenerativeAI`) from the settings, or nothing when `GEMINI_API_KEY` is empty |
 | [clients/runner.py](backend/app/clients/runner.py) | An HTTP client for the runner. It automatically forwards the request ID, so one action can be traced across both programs |
 | [commands/detect_versions.py](backend/app/commands/detect_versions.py) | A command you run by hand: detects the API version of every stored request again (for example after the detection rules change). Keeps versions users set |
 | [scripts/create_databases.py](backend/scripts/create_databases.py) | Creates the `collectiq` and `collectiq_test` databases if they do not exist |
@@ -263,7 +283,7 @@ databases. That makes it simple to test with plain inputs and outputs.
 | --- | --- |
 | [env.py](backend/alembic/env.py) | Connects Alembic to the database URL from settings and to the models' table definitions |
 | `script.py.mako` | Template for new migration files |
-| [versions/](backend/alembic/versions/) | One file per database change, applied in order: (1) create `users` and add the default user, (2) create `collections`, (3) create `collection_items` and protect the original JSON with a trigger, (4) add versions and archive columns |
+| [versions/](backend/alembic/versions/) | One file per database change, applied in order: (1) create `users` and add the default user, (2) create `collections`, (3) create `collection_items` and protect the original JSON with a trigger, (4) add versions and archive columns, (5) enable pgvector and create `knowledge_documents`, `conversations` and `chat_messages` |
 
 **Problem solved:** every computer's database gets the same tables, step by step, and upgrades
 never lose data. You never create tables by hand.
@@ -274,8 +294,8 @@ never lose data. You never create tables by hand.
 | --- | --- |
 | [conftest.py](backend/tests/conftest.py) | Shared setup: test settings, a fresh migrated **test database** per run, a `client` for API tests |
 | [helpers.py](backend/tests/helpers.py) | A fake runner, so API tests do not need the real runner |
-| `unit/` | Pure functions with no database: parser, validation, versions, request view, settings, logging |
-| `api/` | Calls the real endpoints through FastAPI's `TestClient`, with the real test database |
+| `unit/` | Pure functions with no database: parser, validation, versions, request view, settings, logging, redaction, RAG documents and prompts |
+| `api/` | Calls the real endpoints through FastAPI's `TestClient`, with the real test database. Chat tests use a fake embedder and fake chat models, so they never call Gemini |
 | `integration/` | Talks to PostgreSQL directly: storage, the read-only original JSON, re-detecting versions |
 | `fixtures/collections/` | Small JSON files for tests: valid, nested, empty, and wrong formats (v1, v2.0, OpenAPI, environment) |
 
@@ -331,11 +351,13 @@ frontend/
 | File | What it does |
 | --- | --- |
 | [api/api-config.ts](frontend/src/app/core/api/api-config.ts) | `API_BASE_URL` injection token (from the environment file). Tests can replace it |
-| [api/api-error.ts](frontend/src/app/core/api/api-error.ts) | `toApiError()`: turns any HTTP failure into `{message, requestId, details}` for the user. Knows the backend's error JSON |
+| [api/api-error.ts](frontend/src/app/core/api/api-error.ts) | `toApiError()`: turns any HTTP failure into `{message, code, requestId, details}` for the user. Knows the backend's error JSON |
 | [collections/collection.models.ts](frontend/src/app/core/collections/collection.models.ts) | TypeScript interfaces that mirror the backend's JSON: `CollectionSummary`, `CollectionItem`, `RequestDetail`, `RequestVersion`, `ArchivedRequest`… |
 | [collections/collections.service.ts](frontend/src/app/core/collections/collections.service.ts) | **Every collection HTTP call**: `list`, `get`, `getItems`, `getRequest`, `getArchived`, `importFile`, `importText`, `archiveRequest`, `restoreRequest`, `assignVersion`, `resetVersion` |
 | [collections/collection-changes.ts](frontend/src/app/core/collections/collection-changes.ts) | A tiny signal-based notifier: when a request is archived or re-versioned, the open collection page hears about it and reloads its tree |
 | [collections/collection-list-changes.ts](frontend/src/app/core/collections/collection-list-changes.ts) | The same idea for the whole app: after an import, the sidebar hears about it and reloads its list of collections |
+| [chat/chat.service.ts](frontend/src/app/core/chat/chat.service.ts) | `ChatService`: `history`, `clear`, and `ask`, which reads the streamed answer (Server-Sent Events) as it arrives and turns it into `token`, `done` and `error` events |
+| [chat/chat.models.ts](frontend/src/app/core/chat/chat.models.ts) | `ChatMessage`, `ChatHistory`, `ChatEvent` |
 | [health/](frontend/src/app/core/health/) | `HealthService` and models for the status page |
 | [users/](frontend/src/app/core/users/) | `UserService` (`GET /users/me`) and the `User` model |
 
@@ -363,6 +385,7 @@ They only display what they are given (inputs) and report clicks (outputs). They
 | `app-secret-value` | A value hidden as `••••` with a Show/Hide button when it looks secret |
 | `app-key-value-table` | A table of keys and values with Required/Optional/Disabled tags |
 | `app-view-switch` | A "Structured / Raw" toggle |
+| `app-markdown` | Markdown (a chat answer) as HTML, using the `marked` library. Angular sanitizes the HTML, so scripts cannot run |
 
 ### 4.6 `features/`: one folder per screen
 
@@ -376,6 +399,7 @@ They only display what they are given (inputs) and report clicks (outputs). They
 | | `request-body-view.ts`, `request-auth-view.ts` | The Body and Auth tabs |
 | | `request-version-editor.ts` | Shows the version, explains it, lets the user change it |
 | | `request-detail.ts` | Pure helper functions: table rows, raw text of headers and bodies, labels, explanations |
+| [request-chat/](frontend/src/app/features/request-chat/) | `request-chat.*` | The chat side panel: saved conversation, suggested questions, the streaming answer, Try again, clear |
 | [import/](frontend/src/app/features/import/) | `import-page.*` | File upload (with drag and drop) or paste, then shows the result or the errors |
 | [status/](frontend/src/app/features/status/) | `status-page.*` | Live health of every service |
 
@@ -417,18 +441,27 @@ main.py
  ├── db/session.py                        (engine + session factory, stored on app.state)
  ├── clients/runner.py                    (runner client, stored on app.state)
  └── api/v1/router.py
-      └── api/v1/routes/collections.py
-           ├── api/deps.py ──► services/user_service.py ──► repositories/user_repository.py ──► models/user.py
-           ├── schemas/collection.py
-           ├── services/collection_import_service.py
-           │    ├── postman/validation.py   (uses postman/schemas/collection-v2.1.0.json)
-           │    ├── postman/parser.py       (uses postman/models.py)
-           │    ├── postman/versions.py
-           │    └── repositories/collection_repository.py ──► models/collection.py, models/collection_item.py
-           └── services/collection_service.py
-                ├── postman/request_view.py ──► postman/parser.py
-                ├── postman/versions.py
-                └── repositories/collection_repository.py
+      ├── api/v1/routes/collections.py
+      │    ├── api/deps.py ──► services/user_service.py ──► repositories/user_repository.py ──► models/user.py
+      │    ├── schemas/collection.py
+      │    ├── services/collection_import_service.py
+      │    │    ├── postman/validation.py   (uses postman/schemas/collection-v2.1.0.json)
+      │    │    ├── postman/parser.py       (uses postman/models.py)
+      │    │    ├── postman/versions.py
+      │    │    └── repositories/collection_repository.py ──► models/collection.py, models/collection_item.py
+      │    └── services/collection_service.py
+      │         ├── postman/request_view.py ──► postman/parser.py
+      │         ├── postman/versions.py
+      │         └── repositories/collection_repository.py
+      └── api/v1/routes/api_chat.py
+           ├── schemas/chat.py
+           └── services/api_chat_service.py
+                ├── services/collection_service.py   (the request and what it inherits)
+                ├── services/knowledge_service.py ──► rag/documents.py ──► rag/redaction.py
+                │                                    rag/embeddings.py, repositories/knowledge_repository.py
+                ├── rag/prompts.py ──► rag/redaction.py
+                ├── clients/gemini.py                (LangChain chat models, stored on app.state)
+                └── repositories/conversation_repository.py ──► models/conversation.py
 ```
 
 The arrows only point **down** the layers. A repository never imports a service; `postman/` never
@@ -459,6 +492,7 @@ main.ts ─► app.config.ts ─► app.routes.ts
 | `importText(text)` | `POST /api/v1/collections/import/text` | `import_collection_text` → `collection_import_service.import_from_text` |
 | `archiveRequest` / `restoreRequest` | `POST …/requests/{rid}/archive` / `…/restore` | `archive_request` / `restore_request` |
 | `assignVersion` / `resetVersion` | `PUT` / `DELETE …/requests/{rid}/version` | `assign_request_version` / `reset_request_version` |
+| `ChatService.history` / `ask` / `clear` | `GET` / `POST` / `DELETE …/requests/{rid}/chat` | `get_api_chat` / `ask_api_chat` / `clear_api_chat` → `api_chat_service` |
 | `HealthService.getReadiness()` | `GET /api/v1/health/ready` | `readiness` → `health_service.check_readiness` |
 | `UserService.getCurrentUser()` | `GET /api/v1/users/me` | `get_me` |
 
@@ -466,20 +500,22 @@ The full journey of one request is in [How a request travels](04-request-flow.md
 
 ---
 
-## 7. Where LangChain-style AI will fit (Milestone 3 and later)
+## 7. Where LangChain-style AI fits
 
-The project does **not** use LangChain today, and no AI code exists yet. If you know LangChain's
-ideas, this is how they map onto the plan:
+Chat about one request is built (Milestone 3). LangChain is used for what it does well, the
+chat messages and the Gemini model; the rest is plain code you can read. If you know LangChain's
+ideas, this is how they map:
 
-| LangChain idea | In CollectIQ's plan |
+| LangChain idea | In CollectIQ |
 | --- | --- |
-| Document loader | `postman/parser.py` already turns the collection into clean, per-request data |
-| Text splitter / documents | One "document" per request (plus folder and collection summaries), built from the parsed data |
-| Embeddings | Made **locally** with Sentence Transformers, so indexing uses no Gemini quota |
-| Vector store | PostgreSQL with the **pgvector** extension |
-| Retriever | Exact database filters for method, path and version; vector search for meaning |
-| LLM | Google **Gemini** (`GEMINI_MODEL`, with `GEMINI_FALLBACK_MODEL` on rate limits) |
-| Prompt + context | Only the few retrieved requests, within a token budget, with secrets removed first |
+| Document loader | `postman/parser.py` and `postman/request_view.py` turn the collection into clean, per-request data |
+| Text splitter / documents | `rag/documents.py`: one primary document per request, extra detail documents for long parts, and folder and collection documents |
+| Embeddings | `rag/embeddings.py`: made **locally** with Sentence Transformers, so indexing uses no Gemini quota |
+| Vector store | PostgreSQL with the **pgvector** extension (table `knowledge_documents`) |
+| Retriever | `knowledge_service.retrieve_request_context`: the request's own documents by exact IDs, plus its closest detail documents by vector search |
+| Chat model | LangChain's `ChatGoogleGenerativeAI` (Gemini), from `clients/gemini.py`, with `GEMINI_FALLBACK_MODEL` on rate limits |
+| Prompt template | `rag/prompts.py`: `SystemMessage` with rules and context, then history as `HumanMessage`/`AIMessage` |
+| Memory | Saved in `conversations` and `chat_messages`; recent messages are sent within a budget |
 
 Two rules always apply: never send the whole collection to the LLM, and never send passwords,
 tokens or secret variable values to it.

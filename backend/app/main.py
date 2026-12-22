@@ -7,6 +7,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.v1.router import api_router
+from app.clients.gemini import create_chat_models
 from app.clients.runner import create_runner_client
 from app.core.config import Settings, get_settings
 from app.core.errors import register_exception_handlers
@@ -14,6 +15,7 @@ from app.core.logging import configure_logging, get_logger
 from app.core.middleware import DeclaredBodySizeMiddleware, RequestContextMiddleware
 from app.core.request_id import REQUEST_ID_HEADER
 from app.db.session import create_engine, create_session_factory
+from app.rag.embeddings import SentenceTransformerEmbedder
 
 API_PREFIX = "/api/v1"
 
@@ -29,6 +31,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         engine = create_engine(settings)
         app.state.session_factory = create_session_factory(engine)
         app.state.runner_client = create_runner_client(settings)
+        # The embedding model loads on first use; Gemini is not called until someone chats.
+        app.state.embedder = SentenceTransformerEmbedder(settings.embedding_model)
+        app.state.chat_models = create_chat_models(settings)
         logger.info(
             "app_started",
             app_env=settings.app_env,

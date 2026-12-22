@@ -34,7 +34,8 @@ The tables are defined twice, on purpose:
 
 ## 2. The tables at a glance
 
-There are three application tables, plus one table that Alembic uses for itself.
+There are six application tables, plus one table that Alembic uses for itself. The last three
+belong to the chat (Milestone 3).
 
 ```
 ┌────────────────────────────┐
@@ -81,6 +82,42 @@ There are three application tables, plus one table that Alembic uses for itself.
 │    created_at, updated_at                  │
 └────────────────────────────────────────────┘
 
+┌────────────────────────────────────────────┐
+│ knowledge_documents       (RAG documents)  │
+│────────────────────────────────────────────│
+│ PK id               uuid                   │
+│ FK collection_id ──► collections.id        │  ON DELETE CASCADE
+│ FK item_id ────────► collection_items.id   │  ON DELETE CASCADE  (NULL: the collection's own)
+│    kind (collection | folder | api |       │
+│          api_detail), position             │
+│    title, content   (redacted text)        │
+│    source_hash                             │
+│    embedding        vector(384)            │  ← pgvector
+│    created_at, updated_at                  │
+└────────────────────────────────────────────┘
+
+┌────────────────────────────────────────────┐
+│ conversations                              │
+│────────────────────────────────────────────│
+│ PK id               uuid                   │
+│ FK user_id ────────► users.id              │  ON DELETE CASCADE
+│ FK collection_id ──► collections.id        │  ON DELETE CASCADE
+│ FK item_id ────────► collection_items.id   │  ON DELETE CASCADE  (the request chatted about)
+│    created_at, updated_at                  │
+└──────────────┬─────────────────────────────┘
+               │ 1
+               │                 one conversation has many messages
+               │ N
+┌──────────────▼─────────────────────────────┐
+│ chat_messages                              │
+│────────────────────────────────────────────│
+│ PK id               uuid                   │
+│ FK conversation_id ► conversations.id      │  ON DELETE CASCADE
+│    role (user | assistant), content        │
+│    model            (answers only)         │
+│    created_at                              │
+└────────────────────────────────────────────┘
+
 ┌────────────────────────────┐
 │ alembic_version            │   which migration the database is at
 │    version_num             │
@@ -93,6 +130,10 @@ There are three application tables, plus one table that Alembic uses for itself.
 - A **collection** has many **items**. Each item belongs to exactly one collection.
 - An **item** can have a **parent** item (the folder it is in). Top-level items have no parent
   (`parent_id` is NULL). This is how the folder tree is stored: each row points to its parent.
+- A **collection** and each of its **items** can have many **knowledge documents**: short,
+  redacted texts with their embeddings, used to answer chat questions.
+- A **user** has at most one **conversation** per request, and a conversation has many
+  **messages**.
 - Deleting a user deletes their collections; deleting a collection deletes all its items; deleting
   a folder deletes everything inside it. This is what `ON DELETE CASCADE` does.
 
@@ -266,10 +307,67 @@ correction is never lost.
 
 ---
 
-## 6. Table `alembic_version`
+## 6. Table `knowledge_documents`
+
+The texts the chat searches. They are **derived data**: everything in them comes from
+`collections.raw` and `collection_items.raw`, so they can always be rebuilt. Secrets are removed
+before a document is stored (see `app/rag/redaction.py`).
+
+| Column | Type | Meaning |
+| --- | --- | --- |
+| `id` | uuid | Primary key |
+| `collection_id` | uuid, FK | The collection it belongs to |
+| `item_id` | uuid, FK, nullable | The folder or request it describes; NULL for the collection's own document |
+| `kind` | varchar(16) | `collection`, `folder`, `api` (the main document of a request) or `api_detail` (a long description, body, script or example of a request) |
+| `position` | integer | Order among the documents of the same item; the main document is 0 |
+| `title` | text | For example "API: Create a payment" |
+| `content` | text | The redacted text the AI reads |
+| `source_hash` | varchar(64) | A SHA-256 fingerprint of what the documents were built from. When it no longer matches, the item's documents are built again |
+| `embedding` | vector(384) | 384 numbers describing the text's meaning, from the local `all-MiniLM-L6-v2` model. Texts with close meanings have close vectors |
+| `created_at`, `updated_at` | timestamptz | When the row was created and last changed |
+
+Constraints and indexes: a check that `kind` is one of the four values, and an index on
+`(collection_id, item_id)`, the way documents are always looked up.
+
+> **pgvector** adds the `vector` column type and distance operators. The chat finds the detail
+> documents closest to a question with `embedding <=> question_vector` (cosine distance),
+> only among the documents of the request being discussed, so no special vector index is needed.
+
+## 7. Tables `conversations` and `chat_messages`
+
+The chat history, so a conversation is still there after a page refresh.
+
+**`conversations`**
+
+| Column | Type | Meaning |
+| --- | --- | --- |
+| `id` | uuid | Primary key |
+| `user_id` | uuid, FK | Whose conversation it is |
+| `collection_id` | uuid, FK, indexed | The collection |
+| `item_id` | uuid, FK, nullable | The request it is about. NULL is kept for the later collection-wide chat |
+| `created_at`, `updated_at` | timestamptz | `updated_at` moves with every new answer |
+
+A partial unique index, `uq_conversations_user_id_item_id` on `(user_id, item_id) WHERE item_id IS
+NOT NULL`, allows one conversation per user and request.
+
+**`chat_messages`**
+
+| Column | Type | Meaning |
+| --- | --- | --- |
+| `id` | uuid | Primary key |
+| `conversation_id` | uuid, FK | The conversation |
+| `role` | varchar(16) | `user` (a question) or `assistant` (an answer); a check constraint allows only these |
+| `content` | text | The message as the user typed it, or the answer as Gemini wrote it |
+| `model` | varchar(64), nullable | The Gemini model that wrote an answer, for example the fallback model |
+| `created_at` | timestamptz | When it was asked or answered. Messages are never edited, so there is no `updated_at` |
+
+The index `(conversation_id, created_at)` reads a conversation in order. A question and its answer
+are saved together, only once the answer is complete.
+
+## 8. Table `alembic_version`
 
 Created and managed by **Alembic**, not by our code. It has one column, `version_num`, holding the
-ID of the last migration applied (today `66b998e7db1a`). `alembic upgrade head` compares it with
+ID of the last migration applied (today `47cb9dd3f129`). `alembic upgrade head` compares it with
 the files in `alembic/versions/` and runs the missing ones in order. You can see it with:
 
 ```bash
@@ -284,6 +382,7 @@ alembic current
 | 2 | `…_fff3fc2e102e_create_collections_table.py` | Creates `collections` |
 | 3 | `…_cb68c134d005_add_collection_items_and_current_.py` | Creates `collection_items`; adds `collections.raw` and `description`; adds the read-only trigger |
 | 4 | `…_66b998e7db1a_add_request_versions_and_archive.py` | Adds the version columns, the computed `version`, `archived_at` and the version index |
+| 5 | `…_47cb9dd3f129_add_knowledge_documents_and_.py` | Enables the `vector` extension (pgvector); creates `knowledge_documents`, `conversations` and `chat_messages` |
 
 To change a table: edit the model, run `alembic revision --autogenerate -m "describe the change"`,
 **read and fix** the generated file (autogenerate misses some things, such as check constraints),
@@ -291,7 +390,7 @@ then run `alembic upgrade head`.
 
 ---
 
-## 7. Naming rules for constraints
+## 9. Naming rules for constraints
 
 [db/base.py](backend/app/db/base.py) gives every constraint a predictable name, so migrations are
 readable and stable:
@@ -306,7 +405,7 @@ readable and stable:
 
 ---
 
-## 8. Example: how one small collection is stored
+## 10. Example: how one small collection is stored
 
 Imagine this Postman file:
 
@@ -339,7 +438,7 @@ version" can bring it back.
 
 ---
 
-## 9. Looking at the data yourself
+## 11. Looking at the data yourself
 
 With `psql` (installed with PostgreSQL) or any PostgreSQL client such as pgAdmin or DBeaver,
 connected to the `collectiq` database:

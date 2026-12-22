@@ -29,7 +29,7 @@ collection file once, and then you can:
 1. **Browse** every folder and request in a clear, fast tree.
 2. **Understand** each request: its address, settings, login method, body and examples.
 3. **Search** in everyday language: "where do I refund a payment?" *(planned)*
-4. **Chat** with an AI about one request or the whole collection *(planned)*
+4. **Chat** with an AI about one request *(works now)* or the whole collection *(planned)*
 5. **Change** requests with the AI's help, always after you approve each change *(planned)*
 6. **Generate code** in Python, JavaScript and Ruby for a request *(planned)*
 7. **Run** a request, or the whole collection, and see the results *(planned)*
@@ -74,11 +74,15 @@ The work is split into eight **milestones**. Each one adds features that build o
   correct it.
 - **Archive** a request to hide it without deleting it, and **restore** it later.
 
-### Milestone 3: search and AI chat (next)
+### Milestone 3: search and AI chat (in progress)
 
+- **Done:** chat with the AI about one request, in a side panel on the request. Answers use only
+  that request, its folders and its collection. When the collection does not say something, the
+  AI says so, and general advice is clearly marked "General suggestion". Passwords and tokens
+  are removed before anything is sent to the AI. The conversation is saved.
 - Search requests in everyday language.
-- Chat with the AI about one request or the whole collection. Answers must be based on the
-  collection, not invented.
+- Chat with the AI about the whole collection. Answers must be based on the collection, not
+  invented.
 - Exact questions ("how many POST requests are there?") are answered from the database, not by
   the AI.
 
@@ -137,10 +141,10 @@ To run CollectIQ on a computer you need:
 | Item | Why |
 | --- | --- |
 | Windows 10/11 or macOS | Either works |
-| **PostgreSQL** (a database program) | Stores the imported collections |
+| **PostgreSQL** (a database program) with the **pgvector** add-on | Stores the imported collections, and the texts the AI chat searches |
 | **Python 3.13** (installed for you by the `uv` tool) | Runs the backend, the part that stores and reads data |
 | **Node.js** 22.22 or newer | Runs the web page (frontend) and the runner |
 | A web browser | To use the app at http://localhost:4200 |
-| A Gemini API key *(only from Milestone 3)* | For AI search and chat. Not needed today |
+| A Gemini API key | For the AI chat. Everything else works without it |
 
 Step-by-step instructions are in [Setup and run](02-setup-and-run.md).

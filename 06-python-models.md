@@ -153,6 +153,36 @@ Used by: the import service (creates it), `CollectionRepository`, `collection_se
 
 Used by: `CollectionRepository`, `collection_service` (detail, archive, versions).
 
+### `KnowledgeDocument` — [models/knowledge_document.py](backend/app/models/knowledge_document.py) → table `knowledge_documents`
+
+One redacted text about the collection, a folder or a request, with its embedding.
+
+| Attribute | Type | Notes |
+| --- | --- | --- |
+| `id` | `uuid.UUID` | Primary key |
+| `collection_id` | `uuid.UUID` | The collection |
+| `item_id` | `uuid.UUID \| None` | The folder or request; `None` for the collection's own document |
+| `kind` | `DocumentKind` | `collection`, `folder`, `api` or `api_detail` |
+| `position` | `int` | Order among the item's documents; 0 is the main one |
+| `title`, `content` | `str` | The text the AI reads, already redacted |
+| `source_hash` | `str` | Fingerprint of what it was built from; a mismatch means "build again" |
+| `embedding` | `list[float]` | 384 numbers, stored in a pgvector `Vector(384)` column |
+
+Used by: `KnowledgeRepository`, `knowledge_service`, `rag/prompts.py`.
+
+### `ChatRole` (enum), `Conversation` and `ChatMessage` — [models/conversation.py](backend/app/models/conversation.py)
+
+`ChatRole` is `user` or `assistant`.
+
+`Conversation` → table `conversations`: `id`, `user_id`, `collection_id`, `item_id` (the request;
+one conversation per user and request), plus `created_at` and `updated_at`.
+
+`ChatMessage` → table `chat_messages`: `id`, `conversation_id`, `role: ChatRole`, `content`,
+`model` (the Gemini model that wrote an answer, `None` for questions) and `created_at`. It has no
+`updated_at`, because messages are never edited.
+
+Used by: `ConversationRepository`, `api_chat_service`, `rag/prompts.py`.
+
 ---
 
 ## 4. Postman models (Pydantic) — [app/postman/models.py](backend/app/postman/models.py)
@@ -248,6 +278,19 @@ Small value bundles passed between layers inside the backend. Never sent to the 
 | `RequestDetail` | [collection_service.py](backend/app/services/collection_service.py) | `item: CollectionItem`, `folders: list[CollectionItem]`, `view: RequestView` | One request with its folders and view. Not the same class as the API schema of the same name |
 | `ArchivedRequest` | same | `row` (id, name, method, path, version, archived_at), `folders: list[str]` | One archived request with its folder path |
 
+### For the chat (RAG)
+
+| Class | File | Fields | Used for |
+| --- | --- | --- | --- |
+| `DocumentKind` (enum) | [rag/documents.py](backend/app/rag/documents.py) | `collection`, `folder`, `api`, `api_detail` | What a knowledge document describes |
+| `PreparedDocument` | same | `kind`, `title`, `content` | A document built from the collection, before it is embedded and stored |
+| `RequestVersionInfo` | same | `value`, `assigned`, `source` | The request's version, written into its main document |
+| `_Source` | [knowledge_service.py](backend/app/services/knowledge_service.py) | `item_id`, `fingerprint`, `build` (a function that makes the documents) | One thing that has documents (the request, a folder, the collection); `build` only runs when its fingerprint changed |
+| `ChatModels` | [clients/gemini.py](backend/app/clients/gemini.py) | `primary`, `primary_name`, `fallback`, `fallback_name` | The Gemini chat models (LangChain `BaseChatModel`s) and their names |
+| `ChatTurn` | [api_chat_service.py](backend/app/services/api_chat_service.py) | `collection_id`, `item_id`, `question`, `asked_at`, `prompt` (LangChain messages) | Everything prepared for one question before the answer streams |
+| `AnswerChunk` | same | `text` | One piece of the streamed answer |
+| `AnswerDone` | same | `question`, `answer` (both `ChatMessage`) | The end of an answer, once both messages are saved |
+
 ---
 
 ## 7. API schemas (Pydantic) — `app/schemas/`
@@ -291,6 +334,16 @@ handlers stay short.
 | --- | --- | --- |
 | `UserRead` | `id`, `email`, `display_name` | `GET /users/me` |
 
+### [schemas/chat.py](backend/app/schemas/chat.py)
+
+| Schema | Direction | Fields | Endpoint |
+| --- | --- | --- | --- |
+| `ChatQuestion` | in | `message`: text, spaces trimmed, 1 to 4,000 characters | `POST …/requests/{id}/chat` |
+| `ChatMessageRead` | out | `id`, `role`, `content`, `model`, `created_at` | inside `ChatHistory` and the streamed `done` event |
+| `ChatHistory` | out | `messages: list[ChatMessageRead]`, oldest first | `GET …/requests/{id}/chat` |
+
+The answer itself is not a schema: it streams as Server-Sent Events (`token`, `done`, `error`).
+
 ### [schemas/error.py](backend/app/schemas/error.py)
 
 | Schema | Fields | Used for |
@@ -317,9 +370,13 @@ type, the backend refuses to start and says which one.
 | `cors_origins` | `list[str]` | empty | Web addresses allowed to call the API (comma-separated in `.env`) |
 | `runner_url` | URL | `http://localhost:4000` | Where the runner is |
 | `runner_timeout_seconds` | `float` | `2.0` | How long to wait for the runner |
-| `gemini_api_key` | `SecretStr \| None` | none | Google Gemini key (not used yet) |
-| `gemini_model` | `str` | `gemini-3.8-flash` | Main AI model (from Milestone 3) |
-| `gemini_fallback_model` | `str` | `gemini-3.5-flash-lite` | Used when the main model is rate-limited |
+| `gemini_api_key` | `SecretStr \| None` | none | Google Gemini key; chat is off without it |
+| `gemini_model` | `str` | `gemini-3.8-flash` | Main AI model |
+| `gemini_fallback_model` | `str` | `gemini-3.5-flash-lite` | Used when the main model is rate-limited or unavailable |
+| `gemini_timeout_seconds` | `float` | `60` | How long one Gemini call may take |
+| `gemini_max_retries` | `int` | `2` | Retries (with backoff) before trying the fallback model |
+| `embedding_model` | `str` | `sentence-transformers/all-MiniLM-L6-v2` | Local embedding model; must make 384-number vectors |
+| `chat_history_messages` | `int` | `10` | Earlier messages sent with each question |
 | `max_upload_size_mb` | `int` | `50` | Largest collection that can be imported |
 
 Plus a property, `max_upload_size_bytes` (the same limit in bytes).
@@ -341,3 +398,6 @@ secrets never appear in logs.
 | understand a Postman field | `app/postman/models.py` and `app/postman/parser.py` |
 | add a setting | `Settings` in `app/core/config.py`, `.env.example` and the README table |
 | add a new kind of error | an `AppError` subclass in `app/core/errors.py` |
+| change what the AI reads about a request | `app/rag/documents.py` (raise `DOCUMENT_FORMAT` so stored documents are rebuilt) |
+| change what counts as a secret | `app/rag/redaction.py` and its tests in `tests/unit/test_rag_redaction.py` |
+| change the chat's rules or budgets | `app/rag/prompts.py` |

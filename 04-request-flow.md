@@ -436,6 +436,65 @@ This is not a valid Postman Collection v2.1.
 
 ---
 
+## Journey 4: asking the chat about a request (a streamed answer)
+
+The user opens a request, clicks the **chat** button and asks "Which fields are required?".
+
+### Frontend
+
+1. [request-chat.ts](frontend/src/app/features/request-chat/request-chat.ts) shows the question
+   at once and calls `ChatService.ask(collectionId, requestId, question)`.
+2. [chat.service.ts](frontend/src/app/core/chat/chat.service.ts) sends
+   `POST /api/v1/collections/{id}/requests/{rid}/chat` with `{"message": "..."}`. It asks
+   `HttpClient` for `observe: 'events'` and `reportDownloadProgress: true`, so it receives the
+   response text **while it is still arriving**, not only at the end.
+
+### Backend: before the answer starts
+
+3. The route in [api_chat.py](backend/app/api/v1/routes/api_chat.py) checks the body
+   (`ChatQuestion`) and calls `api_chat_service.prepare_turn`. That function:
+   - finds the request in the user's collection (404 if not), with its folders;
+   - calls `knowledge_service.ensure_request_indexed`: builds the request's, folders' and
+     collection's documents **with secrets removed**, compares their fingerprints with the
+     stored ones, and embeds (locally) and saves **only** the ones that changed;
+   - calls `retrieve_request_context`: the request's main document, its folders' and the
+     collection's, then the detail documents closest to the question (pgvector);
+   - reads the recent messages and builds the prompt with
+     [rag/prompts.py](backend/app/rag/prompts.py): rules + context + history + question.
+
+   If anything fails here (no request, no `GEMINI_API_KEY`), the user gets a normal JSON error.
+
+### Backend: the streamed answer
+
+4. The route returns a `StreamingResponse` of type `text/event-stream` (Server-Sent Events).
+   `api_chat_service.answer` calls Gemini with LangChain's `astream`, and each piece of text is
+   sent on at once:
+
+   ```
+   event: token
+   data: {"text": "The request needs "}
+
+   event: token
+   data: {"text": "**amount** and **currency**."}
+
+   event: done
+   data: {"question": {...}, "answer": {...}}
+   ```
+
+5. If Gemini is rate-limited before it sent any text, the fallback model answers instead.
+   When the answer is complete, the question and the answer are saved in `chat_messages` (with
+   a fresh database session, because the request's own session has finished), and the `done`
+   event carries both. On failure an `error` event is sent instead and nothing is saved.
+
+### Back in the frontend
+
+6. `ChatService` cuts the text into events at each blank line and passes them to the panel:
+   `token` events grow the answer on screen (shown as Markdown), `done` replaces it with the
+   saved messages, and `error` shows the message with **Try again**.
+7. Moving to another request or closing the panel unsubscribes, which cancels the HTTP request.
+
+---
+
 ## Where the runner fits today
 
 The status page calls `GET /api/v1/health/ready`. The backend checks the database and the runner

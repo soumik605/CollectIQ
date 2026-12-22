@@ -3,6 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { of, throwError } from 'rxjs';
 import { describe, expect, it } from 'vitest';
 
+import { ChatService } from '../../core/chat/chat.service';
 import { CollectionChanges } from '../../core/collections/collection-changes';
 import type { RequestDetail } from '../../core/collections/collection.models';
 import { CollectionsService } from '../../core/collections/collections.service';
@@ -37,6 +38,10 @@ async function open(request: RequestDetail | 'missing' = restoreOrder, { failSav
   TestBed.configureTestingModule({
     providers: [
       CollectionChanges,
+      {
+        provide: ChatService,
+        useValue: { history: () => of({ messages: [] }) },
+      },
       {
         provide: CollectionsService,
         useValue: {
@@ -117,10 +122,25 @@ describe('RequestDetailPage', () => {
     expect(text('.version-pill')).toBe('v2');
     const actions = Array.from(page.querySelectorAll<HTMLButtonElement>('.actions button'));
     expect(actions.map((button) => [accessibleName(button), button.disabled])).toEqual([
-      ['Chat with this API', true],
+      ['Chat with this API', false],
       ['Run this API', true],
       ['Archive', false],
     ]);
+  });
+
+  it('opens the chat panel for this request and closes it again', async () => {
+    const { page, click } = await open();
+    const toggle = page.querySelector('.chat-toggle');
+
+    await click('Chat with this API');
+    expect(page.querySelector('app-request-chat .subtitle')?.textContent.trim()).toBe(
+      'Restore order',
+    );
+    expect(toggle?.getAttribute('aria-pressed')).toBe('true');
+
+    await click('Close chat');
+    expect(page.querySelector('app-request-chat')).toBeNull();
+    expect(toggle?.getAttribute('aria-pressed')).toBe('false');
   });
 
   it('shortens a long description until asked to show all of it', async () => {

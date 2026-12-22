@@ -1,0 +1,215 @@
+// A drawer on the right edge of the window, over the page, so the request stays readable.
+:host {
+  position: fixed;
+  inset: 0 0 0 auto;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  width: min(440px, 100vw);
+  border-left: 1px solid var(--color-border);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-md);
+  animation: slide-in 200ms ease;
+}
+
+@keyframes slide-in {
+  from {
+    opacity: 0;
+    transform: translateX(24px);
+  }
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-4) var(--space-4) var(--space-3) var(--space-5);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.titles {
+  flex: 1;
+  min-width: 0;
+}
+
+h2 {
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 650;
+}
+
+.subtitle {
+  margin: 0;
+  overflow: hidden;
+  color: var(--color-text-muted);
+  font-size: 0.8rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.confirm {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-5);
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-danger-bg);
+
+  p {
+    flex: 1;
+    margin: 0;
+    font-size: 0.875rem;
+  }
+
+  .danger {
+    border-color: var(--color-danger);
+    background: var(--color-danger);
+    color: #fff;
+  }
+}
+
+.messages {
+  flex: 1;
+  padding: var(--space-4) var(--space-5);
+  overflow-y: auto;
+}
+
+.log {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.message {
+  max-width: 100%;
+  font-size: 0.9rem;
+  line-height: 1.55;
+  animation: fade-in var(--transition);
+
+  &.user {
+    align-self: flex-end;
+    max-width: 85%;
+    padding: var(--space-2) var(--space-3);
+    border-radius: var(--radius-lg) var(--radius-lg) 2px var(--radius-lg);
+    background: var(--color-primary-soft);
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+  }
+
+  &.assistant {
+    align-self: stretch;
+  }
+}
+
+.thinking {
+  display: flex;
+  gap: 0.3rem;
+  padding: var(--space-2) 0;
+
+  .dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--color-text-subtle);
+    animation: pulse 1.2s ease-in-out infinite;
+
+    &:nth-child(2) {
+      animation-delay: 0.15s;
+    }
+
+    &:nth-child(3) {
+      animation-delay: 0.3s;
+    }
+  }
+}
+
+@keyframes pulse {
+  0%,
+  80%,
+  100% {
+    opacity: 0.3;
+  }
+
+  40% {
+    opacity: 1;
+  }
+}
+
+.intro {
+  color: var(--color-text-muted);
+  font-size: 0.875rem;
+
+  p {
+    margin: 0 0 var(--space-4);
+  }
+}
+
+.suggestions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.suggestion {
+  border-radius: 999px;
+  font-size: 0.82rem;
+  font-weight: 400;
+}
+
+.composer {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-2);
+  margin: 0 var(--space-4);
+  padding: var(--space-2);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-lg);
+  transition: border-color var(--transition);
+
+  &:focus-within {
+    border-color: var(--color-primary);
+  }
+
+  textarea {
+    flex: 1;
+    min-height: 1.5rem;
+    max-height: 9rem;
+    padding: 0.15rem var(--space-1);
+    border: none;
+    outline: none;
+    resize: none;
+    background: none;
+    color: var(--color-text);
+    font: inherit;
+    font-size: 0.9rem;
+    // Grows with its text, up to max-height, where supported.
+    field-sizing: content;
+  }
+
+  .send {
+    padding: 0.4rem;
+    border-radius: var(--radius);
+  }
+}
+
+.note {
+  margin: var(--space-2) var(--space-4) var(--space-3);
+  color: var(--color-text-subtle);
+  font-size: 0.75rem;
+  text-align: center;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
