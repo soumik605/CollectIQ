@@ -11,7 +11,7 @@ from app.clients.runner import create_runner_client
 from app.core.config import Settings, get_settings
 from app.core.errors import register_exception_handlers
 from app.core.logging import configure_logging, get_logger
-from app.core.middleware import RequestContextMiddleware
+from app.core.middleware import DeclaredBodySizeMiddleware, RequestContextMiddleware
 from app.core.request_id import REQUEST_ID_HEADER
 from app.db.session import create_engine, create_session_factory
 
@@ -41,6 +41,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             await engine.dispose()
             logger.info("app_stopped")
 
+    # Pasted JSON is escaped inside a JSON body, so allow headroom over the import limit;
+    # the import service checks the exact content size.
+    max_body_bytes = 2 * settings.max_upload_size_bytes
     app = FastAPI(
         title=settings.app_name,
         lifespan=lifespan,
@@ -49,7 +52,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         redoc_url=None,
     )
 
+    app.state.settings = settings
+
     # Middleware added last runs first: CORS wraps everything, including error responses.
+    app.add_middleware(DeclaredBodySizeMiddleware, max_body_bytes=max_body_bytes)
     app.add_middleware(RequestContextMiddleware)
     app.add_middleware(
         CORSMiddleware,
@@ -60,5 +66,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     )
 
     register_exception_handlers(app)
-    app.include_router(api_router, prefix=API_PREFIX)
+    # Stops bodies that grow too large while streaming in. It is set on the router, not the
+    # app, so it runs inside our middleware and its 413 keeps our error format.
+    app.include_router(api_router, prefix=API_PREFIX, max_body_size=max_body_bytes)
     return app

@@ -7,6 +7,7 @@ import httpx2 as httpx
 from fastapi import Depends, Request
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from app.core.config import Settings
 from app.models.user import User
 from app.services import user_service
 
@@ -22,8 +23,15 @@ def get_runner_client(request: Request) -> httpx.AsyncClient:
     return runner_client
 
 
+def get_app_settings(request: Request) -> Settings:
+    # The settings the app was created with, so tests can run with their own.
+    settings: Settings = request.app.state.settings
+    return settings
+
+
 DbSession = Annotated[AsyncSession, Depends(get_db_session)]
 RunnerClient = Annotated[httpx.AsyncClient, Depends(get_runner_client)]
+AppSettings = Annotated[Settings, Depends(get_app_settings)]
 
 
 async def get_current_user(session: DbSession) -> User:
