@@ -3,8 +3,8 @@
 An API documentation and error-debugging copilot. Users import a Postman Collection v2.1 JSON file,
 then browse, search, chat with, edit, generate code for and run its requests.
 
-**Status:** Milestone 1. The service foundation and collection import with validation are done;
-parsing requests into their own tables, search, chat and execution are not built yet. See the full plan in [docs/project-plan.pdf](docs/project-plan.pdf).
+**Status:** Milestone 1 is done: the service foundation, collection import with validation, and
+parsing into stored folders and requests. Browsing, search, chat and execution are not built yet. See the full plan in [docs/project-plan.pdf](docs/project-plan.pdf).
 
 | Service | Stack | Port |
 | --- | --- | --- |
@@ -106,8 +106,22 @@ any warnings (for example, an empty collection). Only Postman Collection v2.1 is
 document is checked against the official v2.1.0 schema, and other formats (v1, v2.0, environments,
 OpenAPI) are rejected with a message that says what to do instead. Errors use the standard format
 below, with `details` locating the problem, such as `line 3, column 16` or `item[0].request`.
-A rejected import writes nothing. The uploaded document is stored unchanged in
-`collections.original_json`.
+A rejected import writes nothing.
+
+## How a collection is stored
+
+| Where | What |
+| --- | --- |
+| `collections.original_json` | The document exactly as imported. A database trigger rejects any change to it |
+| `collections.raw` | The collection's own JSON (info, auth, variables, scripts) without its items |
+| `collection_items` | One row per folder or request: parent, position among siblings, Postman ID, source path such as `item[0].item[2]`, and `raw`, the item's own JSON without its children |
+
+`raw` is the source of truth for the current, editable collection; together the rows rebuild the
+full document (`assemble_collection` in `app/postman/parser.py`). Columns such as `method`,
+`path` and `url` are copies kept for exact filters. Auth is stored where it is set, so a request
+without its own auth still inherits from its folder or the collection (`resolve_auth`).
+`app/postman/parser.py` reads every field (URL, query and path variables, headers, body modes,
+auth, scripts, variables, saved examples) into the Pydantic models in `app/postman/models.py`.
 
 Uploads and pasted text are limited to `MAX_UPLOAD_SIZE_MB` (413 `content_too_large`). Request
 bodies are capped at twice that, which leaves room for pasted JSON escaped inside a JSON body.

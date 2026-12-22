@@ -9,9 +9,9 @@ An API documentation and error-debugging copilot. Users import a Postman Collect
 then browse, search, chat with, edit, generate code for and run its requests. Only Postman v2.1
 JSON is in scope; OpenAPI, documentation URLs and Postman environment files are not.
 
-Done so far: Milestone 1, application and service foundation, and collection import with
-validation (`app/postman/`, `collection_import_service.py`, the frontend `features/import/`).
-Next up: Milestone 1 parsing of the imported collection into requests and folders.
+Done so far: all of Milestone 1: the service foundation, collection import with validation (the
+frontend `features/import/`), and parsing into stored folders and requests (`app/postman/`,
+`collection_import_service.py`). Next up: Milestone 2, the collection explorer.
 
 ## Layout
 
@@ -63,6 +63,18 @@ If a virtualenv is active globally (for example from pyenv), `uv` warns that it 
   full collection bodies or LLM prompts containing user data.
 - Tests: `tests/unit` (no I/O), `tests/api` (TestClient, fake runner via `tests/helpers.py`),
   `tests/integration` (real PostgreSQL). Test names describe behaviour.
+
+## Collection data
+
+- `collections.original_json` is the import exactly as uploaded and never changes (a trigger
+  enforces it). The current collection is `collections.raw` plus `collection_items` rows.
+- Each item's `raw` JSON is the source of truth. Columns like `method`, `path` and `url` are copies
+  for queries: whenever `raw` changes, recompute them with the parser, never edit them alone.
+- Read item details with `app/postman/parser.py`; rebuild the full document with
+  `assemble_collection`; find a request's effective auth with `resolve_auth` (never copy auth
+  down to children).
+- `raw` and `original_json` are deferred columns: load them with `undefer(...)` only when needed.
+- Bulk-load many rows with `COPY` (see `CollectionRepository.add_items`), not ORM inserts.
 
 ## Frontend conventions
 
