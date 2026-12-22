@@ -6,6 +6,7 @@ import { RouterTestingHarness } from '@angular/router/testing';
 import { of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { CollectionChanges } from '../../core/collections/collection-changes';
 import type { CollectionItem, CollectionSummary } from '../../core/collections/collection.models';
 import { CollectionsService } from '../../core/collections/collections.service';
 import { CollectionPage } from './collection-page';
@@ -20,6 +21,7 @@ const summary: CollectionSummary = {
   source: 'file',
   source_filename: 'shop.json',
   request_count: 3,
+  archived_count: 0,
   folder_count: 2,
   created_at: '2026-12-22T10:00:00Z',
 };
@@ -33,6 +35,7 @@ const items: CollectionItem[] = [
     name: 'Orders',
     method: null,
     path: null,
+    version: null,
   },
   {
     id: 'f-archive',
@@ -42,6 +45,7 @@ const items: CollectionItem[] = [
     name: 'Archive',
     method: null,
     path: null,
+    version: null,
   },
   {
     id: 'r-list',
@@ -51,6 +55,7 @@ const items: CollectionItem[] = [
     name: 'List orders',
     method: 'GET',
     path: '/orders',
+    version: null,
   },
   {
     id: 'r-restore',
@@ -60,6 +65,7 @@ const items: CollectionItem[] = [
     name: 'Restore order',
     method: 'POST',
     path: '/orders/:id/restore',
+    version: null,
   },
   {
     id: 'r-health',
@@ -69,6 +75,7 @@ const items: CollectionItem[] = [
     name: 'Health check',
     method: 'GET',
     path: '/health',
+    version: null,
   },
 ];
 
@@ -80,6 +87,7 @@ interface Setup {
 
 async function open(url: string, setup: Setup = {}) {
   const requested: string[] = [];
+  let itemLoads = 0;
   TestBed.configureTestingModule({
     providers: [
       provideRouter(
@@ -109,7 +117,10 @@ async function open(url: string, setup: Setup = {}) {
                     }),
                 )
               : of(setup.summary ?? summary),
-          getItems: () => of(setup.items ?? items),
+          getItems: () => {
+            itemLoads += 1;
+            return of(setup.items ?? items);
+          },
           getRequest: (_collectionId: string, requestId: string) => {
             requested.push(requestId);
             return of(restoreOrder);
@@ -144,7 +155,31 @@ async function open(url: string, setup: Setup = {}) {
     target.click();
     await settle();
   };
-  return { harness, page, rows, click, requested };
+  const selectVersion = async (label: string) => {
+    const select = Array.from(page.querySelectorAll('label'))
+      .find((l) => l.textContent.includes('Version'))
+      ?.querySelector('select');
+    if (!select) throw new Error('No version filter');
+    const option = Array.from(select.options).find((o) => o.textContent.trim().startsWith(label));
+    if (!option) throw new Error(`No version option "${label}"`);
+    select.value = option.value;
+    select.dispatchEvent(new Event('change'));
+    await settle();
+  };
+  const notifyChange = async () => {
+    harness.routeDebugElement?.injector.get(CollectionChanges).notify();
+    await settle();
+  };
+  return {
+    harness,
+    page,
+    rows,
+    click,
+    requested,
+    selectVersion,
+    notifyChange,
+    itemLoads: () => itemLoads,
+  };
 }
 
 describe('CollectionPage', () => {
@@ -216,5 +251,48 @@ describe('CollectionPage', () => {
     const { page } = await open('/collections/missing', { fail: true });
 
     expect(page.textContent).toContain('This collection does not exist.');
+  });
+
+  describe('versions and archive', () => {
+    const versioned = items.map((item) =>
+      item.id === 'r-restore' ? { ...item, version: 'v2' } : item,
+    );
+
+    it('hides the version filter when no request has a version', async () => {
+      const { page } = await open('/collections/c-1');
+
+      expect(page.textContent).not.toContain('All versions');
+    });
+
+    it('filters by version, keeping the folders, and tags requests', async () => {
+      const { page, rows, selectVersion } = await open('/collections/c-1', { items: versioned });
+
+      await selectVersion('v2');
+      expect(rows()).toEqual(['Orders 1', 'Archive 1', 'POST Restore order']);
+      expect(page.querySelector('.request .version')?.textContent.trim()).toBe('v2');
+
+      await selectVersion('Unknown version');
+      expect(rows()).toEqual(['Orders 1', 'GET List orders', 'GET Health check']);
+    });
+
+    it('links to the archived requests when there are some', async () => {
+      const { page } = await open('/collections/c-1', {
+        summary: { ...summary, archived_count: 2 },
+      });
+
+      expect(page.querySelector('.archived-link')?.textContent.trim()).toBe('Archived (2)');
+      expect(page.querySelector('.meta')?.textContent).toContain('2 archived');
+    });
+
+    it('reloads after a change without closing open folders', async () => {
+      const { rows, click, notifyChange, itemLoads } = await open('/collections/c-1');
+      await click('Archive');
+      expect(rows()).toContain('POST Restore order');
+
+      await notifyChange();
+
+      expect(itemLoads()).toBe(2);
+      expect(rows()).toContain('POST Restore order');
+    });
   });
 });

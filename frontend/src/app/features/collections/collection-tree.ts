@@ -5,6 +5,9 @@ const METHOD_ORDER = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS'
 
 export type SortOrder = 'collection' | 'name' | 'method';
 
+/** The version filter's value for requests with no known version. Never a real label. */
+export const UNKNOWN_VERSION = '';
+
 export interface TreeNode {
   readonly item: CollectionItem;
   readonly children: TreeNode[];
@@ -17,9 +20,15 @@ export interface CollectionTree {
   readonly byId: ReadonlyMap<string, TreeNode>;
 }
 
-/** What to show: only these methods (all when empty), only inside a folder, in an order. */
-export interface TreeView {
+/** Which requests to show: these methods (all when empty) and this version (all when null). */
+export interface RequestFilter {
   readonly methods: ReadonlySet<string>;
+  /** A version label, `UNKNOWN_VERSION`, or null for every version. */
+  readonly version: string | null;
+}
+
+/** What to show: matching requests, only inside a folder, in an order. */
+export interface TreeView extends RequestFilter {
   readonly folderId: string | null;
   readonly sort: SortOrder;
 }
@@ -29,7 +38,14 @@ export interface TreeRow {
   readonly node: TreeNode;
   readonly depth: number;
   readonly expanded: boolean;
-  /** Requests inside a folder that pass the method filter. */
+  /** Requests inside a folder that pass the filters. */
+  readonly requestCount: number;
+}
+
+export interface VersionOption {
+  /** A version label, or `UNKNOWN_VERSION`. */
+  readonly value: string;
+  readonly label: string;
   readonly requestCount: number;
 }
 
@@ -69,7 +85,8 @@ export function visibleRows(
   expanded: ReadonlySet<string>,
   view: TreeView,
 ): TreeRow[] {
-  const matching = view.methods.size > 0 ? countMatching(tree.roots, view.methods) : null;
+  const matches = matcher(view);
+  const matching = matches ? countMatching(tree.roots, matches) : null;
   const countOf = (node: TreeNode) => (matching ? (matching.get(node) ?? 0) : node.requestCount);
   const start = view.folderId ? (tree.byId.get(view.folderId)?.children ?? []) : tree.roots;
 
@@ -77,7 +94,7 @@ export function visibleRows(
   const stack = pending(sortSiblings(start, view.sort), 0);
   for (let entry = stack.pop(); entry; entry = stack.pop()) {
     const { node, depth } = entry;
-    // With a method filter, only matching requests and the folders that contain them are shown.
+    // With a filter, only matching requests and the folders that contain them are shown.
     if (matching && countOf(node) === 0) continue;
     const isOpen = node.item.kind === 'folder' && expanded.has(node.item.id);
     rows.push({ node, depth, expanded: isOpen, requestCount: countOf(node) });
@@ -90,9 +107,11 @@ export function visibleRows(
   return rows;
 }
 
-/** IDs of folders that contain a request with one of the methods: these get expanded. */
-export function foldersWithMethods(tree: CollectionTree, methods: ReadonlySet<string>): string[] {
-  const matching = countMatching(tree.roots, methods);
+/** IDs of folders that contain a matching request: these get expanded. */
+export function foldersWithMatches(tree: CollectionTree, filter: RequestFilter): string[] {
+  const matches = matcher(filter);
+  if (!matches) return [];
+  const matching = countMatching(tree.roots, matches);
   return [...matching]
     .filter(([node, count]) => node.item.kind === 'folder' && count > 0)
     .map(([node]) => node.item.id);
@@ -130,6 +149,36 @@ export function methodsIn(items: readonly CollectionItem[]): string[] {
   return [...methods].sort(compareMethods);
 }
 
+/** The versions requests have, numbered ones in order, with "Unknown version" last. */
+export function versionOptions(items: readonly CollectionItem[]): VersionOption[] {
+  const counts = new Map<string, number>();
+  for (const item of items) {
+    if (item.kind !== 'request') continue;
+    const value = item.version ?? UNKNOWN_VERSION;
+    counts.set(value, (counts.get(value) ?? 0) + 1);
+  }
+  return [...counts]
+    .map(([value, requestCount]) => ({
+      value,
+      label: value === UNKNOWN_VERSION ? 'Unknown version' : value,
+      requestCount,
+    }))
+    .sort(
+      (a, b) =>
+        Number(a.value === UNKNOWN_VERSION) - Number(b.value === UNKNOWN_VERSION) ||
+        a.value.localeCompare(b.value, undefined, { numeric: true }),
+    );
+}
+
+/** A test for requests that pass the filter, or null when nothing is filtered. */
+function matcher(filter: RequestFilter): ((item: CollectionItem) => boolean) | null {
+  const { methods, version } = filter;
+  if (methods.size === 0 && version === null) return null;
+  return (item) =>
+    (methods.size === 0 || methods.has(item.method ?? '')) &&
+    (version === null || (item.version ?? UNKNOWN_VERSION) === version);
+}
+
 /**
  * Sorting applies to requests within each folder. Folders keep their collection order and come
  * first, so the hierarchy stays recognisable.
@@ -158,16 +207,16 @@ function compareMethods(a: string, b: string): number {
   return rank(a) - rank(b) || a.localeCompare(b);
 }
 
-/** For each node, how many requests at or below it have one of the methods. */
+/** For each node, how many requests at or below it match. */
 function countMatching(
   roots: readonly TreeNode[],
-  methods: ReadonlySet<string>,
+  matches: (item: CollectionItem) => boolean,
 ): Map<TreeNode, number> {
   const counts = new Map<TreeNode, number>();
   for (const node of depthFirst(roots).reverse()) {
     const count =
       node.item.kind === 'request'
-        ? Number(methods.has(node.item.method ?? ''))
+        ? Number(matches(node.item))
         : sum(node.children.map((child) => counts.get(child) ?? 0));
     counts.set(node, count);
   }

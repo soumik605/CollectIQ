@@ -3,14 +3,40 @@ import { TestBed } from '@angular/core/testing';
 import { of, throwError } from 'rxjs';
 import { describe, expect, it } from 'vitest';
 
+import { CollectionChanges } from '../../core/collections/collection-changes';
 import type { RequestDetail } from '../../core/collections/collection.models';
 import { CollectionsService } from '../../core/collections/collections.service';
 import { RequestDetailPage } from './request-detail-page';
 import { restoreOrder } from './request-detail.testing';
 
-async function open(request: RequestDetail | 'missing' = restoreOrder) {
+const archivedAt = '2026-12-22T10:00:00Z';
+
+async function open(request: RequestDetail | 'missing' = restoreOrder, { failSaves = false } = {}) {
+  /** The changes sent, such as "archive" or "version v3". */
+  const saved: string[] = [];
+  let current = request === 'missing' ? restoreOrder : request;
+  const change = (name: string, apply: (detail: RequestDetail) => RequestDetail) => {
+    saved.push(name);
+    if (failSaves) {
+      return throwError(
+        () =>
+          new HttpErrorResponse({
+            status: 422,
+            error: { error: { code: 'validation_error', message: 'The version is not valid.' } },
+          }),
+      );
+    }
+    current = apply(current);
+    return of(current);
+  };
+  const withVersion = (value: string | null, assigned: boolean) => (detail: RequestDetail) => ({
+    ...detail,
+    version: { ...detail.version, value, assigned },
+  });
+
   TestBed.configureTestingModule({
     providers: [
+      CollectionChanges,
       {
         provide: CollectionsService,
         useValue: {
@@ -29,6 +55,12 @@ async function open(request: RequestDetail | 'missing' = restoreOrder) {
                     }),
                 )
               : of(request),
+          archiveRequest: () =>
+            change('archive', (detail) => ({ ...detail, archived_at: archivedAt })),
+          restoreRequest: () => change('restore', (detail) => ({ ...detail, archived_at: null })),
+          assignVersion: (_c: string, _r: string, version: string | null) =>
+            change(`version ${String(version)}`, withVersion(version, true)),
+          resetVersion: () => change('reset version', withVersion(current.version.detected, false)),
         },
       },
     ],
@@ -58,7 +90,15 @@ async function open(request: RequestDetail | 'missing' = restoreOrder) {
     target.click();
     await fixture.whenStable();
   };
-  return { fixture, page, text, panel, rows, click };
+  const type = async (value: string) => {
+    const input = page.querySelector<HTMLInputElement>('app-request-version-editor input');
+    if (!input) throw new Error('The version editor is not open');
+    input.value = value;
+    input.dispatchEvent(new Event('input'));
+    await fixture.whenStable();
+  };
+  const changes = TestBed.inject(CollectionChanges);
+  return { fixture, page, text, panel, rows, click, type, saved, changes };
 }
 
 describe('RequestDetailPage', () => {
@@ -73,6 +113,7 @@ describe('RequestDetailPage', () => {
     expect(actions.map((button) => [button.textContent.trim(), button.disabled])).toEqual([
       ['Chat with this API', true],
       ['Run this API', true],
+      ['Archive', false],
     ]);
   });
 
@@ -208,5 +249,88 @@ describe('RequestDetailPage', () => {
     const { page } = await open('missing');
 
     expect(page.textContent).toContain('This request does not exist in the collection.');
+  });
+
+  describe('version', () => {
+    it('explains where the version comes from', async () => {
+      const { text } = await open();
+
+      expect(text('app-request-version-editor .value')).toBe('v2');
+      expect(text('app-request-version-editor .explanation')).toBe(
+        'Detected v2 from the URL path segment “v2”.',
+      );
+    });
+
+    it('can be corrected, which the collection page hears about', async () => {
+      const { click, type, saved, text, changes } = await open();
+
+      await click('Change');
+      await type(' V3 ');
+      await click('Save');
+
+      expect(saved).toEqual(['version V3']);
+      expect(text('app-request-version-editor .value')).toBe('V3');
+      expect(text('app-request-version-editor .explanation')).toBe(
+        'Set by you. Detected v2 from the URL path segment “v2”.',
+      );
+      expect(changes.count()).toBe(1);
+
+      await click('Use detected version');
+      expect(saved).toEqual(['version V3', 'reset version']);
+      expect(text('app-request-version-editor .value')).toBe('v2');
+    });
+
+    it('can be marked as unknown', async () => {
+      const { click, saved, text } = await open();
+
+      await click('Change');
+      await click('Mark as unknown');
+
+      expect(saved).toEqual(['version null']);
+      expect(text('app-request-version-editor .value')).toBe('Unknown');
+    });
+
+    it('refuses labels the backend would reject', async () => {
+      const { page, click, type, text } = await open();
+
+      await click('Change');
+      await type('v 2!');
+
+      const save = Array.from(page.querySelectorAll('button')).find(
+        (button) => button.textContent.trim() === 'Save',
+      );
+      expect(save?.disabled).toBe(true);
+      expect(text('.hint')).toContain('letters, digits, dots, dashes or underscores');
+    });
+
+    it('shows why a change could not be saved', async () => {
+      const { click, page } = await open(restoreOrder, { failSaves: true });
+
+      await click('Change');
+      await click('Mark as unknown');
+
+      expect(page.textContent).toContain('The change could not be saved');
+      expect(page.textContent).toContain('The version is not valid.');
+    });
+  });
+
+  describe('archive', () => {
+    it('archives the request, shows that it is archived and can restore it', async () => {
+      const { page, click, saved, text, changes } = await open();
+
+      await click('Archive');
+
+      expect(saved).toEqual(['archive']);
+      expect(text('.archived')).toContain('Archived');
+      expect(text('.archived')).toContain('hidden from browsing and search');
+      expect(page.querySelector('.actions .archive')).toBeNull();
+      expect(changes.count()).toBe(1);
+
+      await click('Restore');
+
+      expect(saved).toEqual(['archive', 'restore']);
+      expect(page.querySelector('.archived')).toBeNull();
+      expect(changes.count()).toBe(2);
+    });
   });
 });

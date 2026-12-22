@@ -8,6 +8,15 @@
 } @else if (request.hasValue()) {
   @let detail = request.value();
   <article>
+    @if (detail.archived_at) {
+      <div class="archived" role="status">
+        <p>
+          <strong>Archived</strong> {{ detail.archived_at | date: 'medium' }}. It is hidden from
+          browsing and search; its definition is kept unchanged.
+        </p>
+        <button type="button" [disabled]="saving()" (click)="restore()">Restore</button>
+      </div>
+    }
     <header class="overview">
       @if (detail.folders.length > 0) {
         <p class="folders">{{ detail.folders.join(' / ') }}</p>
@@ -21,6 +30,12 @@
           <span class="muted">This request has no URL.</span>
         }
       </div>
+      <app-request-version-editor
+        [version]="detail.version"
+        [busy]="saving()"
+        (assign)="assignVersion($event)"
+        (useDetected)="resetVersion()"
+      />
       @if (detail.description) {
         <p class="description">{{ detail.description }}</p>
       }
@@ -28,7 +43,21 @@
         <button type="button" disabled>Chat with this API</button>
         <button type="button" class="primary" disabled>Run this API</button>
         <span class="muted">Chat and running requests are coming in a later version.</span>
+        @if (!detail.archived_at) {
+          <button type="button" class="archive" [disabled]="saving()" (click)="archive()">
+            Archive
+          </button>
+        }
       </div>
+      @if (saveError(); as error) {
+        <app-error-message
+          title="The change could not be saved"
+          [message]="error.message"
+          [details]="error.details ?? []"
+          [requestId]="error.requestId"
+          [canRetry]="false"
+        />
+      }
     </header>
 
     <div class="tabs" role="tablist" aria-label="Request details">

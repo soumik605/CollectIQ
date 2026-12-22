@@ -1,15 +1,19 @@
+import { DatePipe } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  DestroyRef,
   forwardRef,
   inject,
   input,
   signal,
 } from '@angular/core';
-import { rxResource } from '@angular/core/rxjs-interop';
+import { rxResource, takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import type { Observable } from 'rxjs';
 
-import { toApiError } from '../../core/api/api-error';
+import { type ApiError, toApiError } from '../../core/api/api-error';
+import { CollectionChanges } from '../../core/collections/collection-changes';
 import type { RequestDetail } from '../../core/collections/collection.models';
 import { CollectionsService } from '../../core/collections/collections.service';
 import { ErrorMessage } from '../../shared/ui/error-message/error-message';
@@ -31,6 +35,7 @@ import {
 } from './request-detail';
 import { RequestAuthView } from './request-auth-view';
 import { RequestBodyView } from './request-body-view';
+import { RequestVersionEditor } from './request-version-editor';
 
 type TabId = 'params' | 'headers' | 'body' | 'auth' | 'scripts' | 'examples' | 'variables';
 
@@ -47,12 +52,14 @@ const NO_VARIABLES = new Map<string, never>();
 @Component({
   selector: 'app-request-detail-page',
   imports: [
+    DatePipe,
     ErrorMessage,
     KeyValueTable,
     LoadingIndicator,
     MethodBadge,
     RequestAuthView,
     RequestBodyView,
+    RequestVersionEditor,
     VariableText,
     ViewSwitch,
   ],
@@ -68,6 +75,8 @@ export class RequestDetailPage {
   readonly requestId = input.required<string>();
 
   private readonly collectionsService = inject(CollectionsService);
+  private readonly changes = inject(CollectionChanges, { optional: true });
+  private readonly destroyRef = inject(DestroyRef);
 
   protected readonly request = rxResource({
     params: () => ({ collectionId: this.collectionId(), requestId: this.requestId() }),
@@ -155,6 +164,45 @@ export class RequestDetailPage {
   });
 
   protected readonly scopeLabel = scopeLabel;
+
+  /** A change to the request is being saved. */
+  protected readonly saving = signal(false);
+  protected readonly saveError = signal<ApiError | null>(null);
+
+  protected archive(): void {
+    this.save(this.collectionsService.archiveRequest(this.collectionId(), this.requestId()));
+  }
+
+  protected restore(): void {
+    this.save(this.collectionsService.restoreRequest(this.collectionId(), this.requestId()));
+  }
+
+  protected assignVersion(version: string | null): void {
+    this.save(
+      this.collectionsService.assignVersion(this.collectionId(), this.requestId(), version),
+    );
+  }
+
+  protected resetVersion(): void {
+    this.save(this.collectionsService.resetVersion(this.collectionId(), this.requestId()));
+  }
+
+  /** Sends a change, then shows the updated request and tells the collection page. */
+  private save(change: Observable<RequestDetail>): void {
+    this.saving.set(true);
+    this.saveError.set(null);
+    change.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: (detail) => {
+        this.saving.set(false);
+        this.request.set(detail);
+        this.changes?.notify();
+      },
+      error: (error: unknown) => {
+        this.saving.set(false);
+        this.saveError.set(toApiError(error));
+      },
+    });
+  }
 
   /** Arrow keys, Home and End move between tabs, as in the WAI-ARIA tabs pattern. */
   protected onTabKeydown(event: KeyboardEvent): void {

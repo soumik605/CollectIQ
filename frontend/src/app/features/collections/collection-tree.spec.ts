@@ -5,14 +5,25 @@ import {
   ancestorIds,
   buildTree,
   folderOptions,
-  foldersWithMethods,
+  foldersWithMatches,
   methodsIn,
   type TreeView,
+  UNKNOWN_VERSION,
+  versionOptions,
   visibleRows,
 } from './collection-tree';
 
 function folder(id: string, parent: string | null, position: number): CollectionItem {
-  return { id, parent_id: parent, kind: 'folder', position, name: id, method: null, path: null };
+  return {
+    id,
+    parent_id: parent,
+    kind: 'folder',
+    position,
+    name: id,
+    method: null,
+    path: null,
+    version: null,
+  };
 }
 
 function request(
@@ -20,25 +31,40 @@ function request(
   parent: string | null,
   position: number,
   method: string,
+  version: string | null = null,
 ): CollectionItem {
-  return { id, parent_id: parent, kind: 'request', position, name: id, method, path: `/${id}` };
+  return {
+    id,
+    parent_id: parent,
+    kind: 'request',
+    position,
+    name: id,
+    method,
+    path: `/${id}`,
+    version,
+  };
 }
 
 // Shuffled on purpose: the API returns items in no particular order.
 const items: CollectionItem[] = [
   request('Cancel order', 'Orders', 2, 'DELETE'),
   folder('Admin', null, 2),
-  request('List orders', 'Orders', 0, 'GET'),
+  request('List orders', 'Orders', 0, 'GET', 'v2'),
   folder('Orders', null, 0),
   request('Health check', null, 1, 'GET'),
   folder('Archive', 'Orders', 1),
-  request('Restore order', 'Archive', 0, 'POST'),
+  request('Restore order', 'Archive', 0, 'POST', 'v2'),
   folder('Empty', 'Archive', 1),
-  request('Import products', 'Admin', 0, 'PUT'),
-  request('Add product', 'Admin', 1, 'POST'),
+  request('Import products', 'Admin', 0, 'PUT', 'v1'),
+  request('Add product', 'Admin', 1, 'POST', 'v1'),
 ];
 
-const everything: TreeView = { methods: new Set(), folderId: null, sort: 'collection' };
+const everything: TreeView = {
+  methods: new Set(),
+  version: null,
+  folderId: null,
+  sort: 'collection',
+};
 const allFolders = new Set(['Orders', 'Archive', 'Empty', 'Admin']);
 
 function render(view: TreeView = everything, expanded: ReadonlySet<string> = allFolders) {
@@ -124,6 +150,27 @@ describe('buildTree and visibleRows', () => {
     expect(rows[0]?.requestCount).toBe(1); // only the matching request is counted
   });
 
+  it('filter by version, keeping the folder hierarchy', () => {
+    expect(render({ ...everything, version: 'v2' })).toEqual([
+      'Orders',
+      '  List orders',
+      '  Archive',
+      '    Restore order',
+    ]);
+    expect(render({ ...everything, version: UNKNOWN_VERSION })).toEqual([
+      'Orders',
+      '  Cancel order',
+      'Health check',
+    ]);
+  });
+
+  it('combine the method and version filters', () => {
+    expect(render({ ...everything, methods: new Set(['POST']), version: 'v1' })).toEqual([
+      'Admin',
+      '  Add product',
+    ]);
+  });
+
   it('show only the contents of the chosen folder', () => {
     expect(render({ ...everything, folderId: 'Archive' })).toEqual(['Restore order', 'Empty']);
   });
@@ -152,11 +199,21 @@ describe('tree helpers', () => {
     ]);
   });
 
-  it('find the folders to expand for a method filter', () => {
-    expect(foldersWithMethods(tree, new Set(['POST'])).sort()).toEqual([
-      'Admin',
-      'Archive',
-      'Orders',
+  it('find the folders to expand for a filter', () => {
+    const posts = { methods: new Set(['POST']), version: null };
+    expect(foldersWithMatches(tree, posts).sort()).toEqual(['Admin', 'Archive', 'Orders']);
+    expect(foldersWithMatches(tree, { methods: new Set(), version: 'v1' })).toEqual(['Admin']);
+    expect(foldersWithMatches(tree, { methods: new Set(), version: null })).toEqual([]);
+  });
+
+  it('list versions in numeric order with counts, unknown last', () => {
+    const more = [...items, request('Rates', null, 9, 'GET', 'v10'), folder('Other', null, 10)];
+
+    expect(versionOptions(more).map((o) => `${o.label} ${String(o.requestCount)}`)).toEqual([
+      'v1 2',
+      'v2 2',
+      'v10 1',
+      'Unknown version 2',
     ]);
   });
 

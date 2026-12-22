@@ -16,6 +16,7 @@ const imported: CollectionImportResult = {
   source: 'paste',
   source_filename: null,
   request_count: 3,
+  archived_count: 0,
   folder_count: 1,
   warnings: [],
   created_at: '2026-12-22T10:00:00Z',
@@ -81,5 +82,25 @@ describe('CollectionsService', () => {
     request.flush(imported);
 
     expect(await result).toEqual(imported);
+  });
+
+  it('archives, restores and re-versions a request', () => {
+    const base = 'http://api.test/api/v1/collections/c-1/requests/r-1';
+    service.getArchived('c-1').subscribe();
+    service.archiveRequest('c-1', 'r-1').subscribe();
+    service.restoreRequest('c-1', 'r-1').subscribe();
+    service.assignVersion('c-1', 'r-1', 'v2').subscribe();
+    service.assignVersion('c-1', 'r-1', null).subscribe();
+    service.resetVersion('c-1', 'r-1').subscribe();
+
+    http.expectOne('http://api.test/api/v1/collections/c-1/archived').flush([]);
+    expect(http.expectOne(`${base}/archive`).request.method).toBe('POST');
+    expect(http.expectOne(`${base}/restore`).request.method).toBe('POST');
+    const [assign, unknown] = http.match({ url: `${base}/version`, method: 'PUT' });
+    expect(assign.request.body).toEqual({ version: 'v2' });
+    expect(unknown.request.body).toEqual({ version: null });
+    expect(http.expectOne({ url: `${base}/version`, method: 'DELETE' }).request.method).toBe(
+      'DELETE',
+    );
   });
 });

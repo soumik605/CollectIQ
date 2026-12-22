@@ -87,6 +87,14 @@ export const restoreOrder: RequestDetail = {
     },
   ],
   examples: [{ name: 'Restored', status: 'OK', code: 200, headers: [], body: '{"id":42}' }],
+  version: {
+    value: 'v2',
+    assigned: false,
+    detected: 'v2',
+    source: 'url',
+    evidence: 'v2',
+  },
+  archived_at: null,
   variables: [
     {
       key: 'baseUrl',

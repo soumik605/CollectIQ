@@ -15,6 +15,7 @@ const shop: CollectionSummary = {
   source: 'file',
   source_filename: 'shop.json',
   request_count: 7,
+  archived_count: 0,
   folder_count: 1,
   created_at: '2026-12-22T10:00:00Z',
 };

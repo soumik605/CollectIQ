@@ -7,7 +7,9 @@ export interface CollectionSummary {
   postman_id: string | null;
   source: 'file' | 'paste';
   source_filename: string | null;
+  /** Requests that are not archived. */
   request_count: number;
+  archived_count: number;
   folder_count: number;
   /** When it was imported (ISO 8601). */
   created_at: string;
@@ -29,6 +31,21 @@ export interface CollectionItem {
   name: string;
   method: string | null;
   path: string | null;
+  /** Requests only: the version in effect, such as "v2"; null when unknown. */
+  version: string | null;
+}
+
+/** An archived request, hidden from browsing until it is restored. */
+export interface ArchivedRequest {
+  id: string;
+  name: string;
+  method: string;
+  path: string | null;
+  version: string | null;
+  /** Names of the folders it is in, outermost first. */
+  folders: string[];
+  /** When it was archived (ISO 8601). */
+  archived_at: string;
 }
 
 /** Where a setting is defined: the collection, one of its folders or the request itself. */
@@ -124,6 +141,21 @@ export interface RequestUrl {
   variables: Variable[];
 }
 
+/** Where a detected version was found. */
+export type VersionSource = 'url' | 'name' | 'folder';
+
+/** A request's version, and the evidence for it. */
+export interface RequestVersion {
+  /** The version in effect; null when unknown. */
+  value: string | null;
+  /** The user set `value` (possibly to unknown), overriding detection. */
+  assigned: boolean;
+  detected: string | null;
+  source: VersionSource | null;
+  /** The URL path segment, request name or folder name the version was found in. */
+  evidence: string | null;
+}
+
 /** A saved example response. */
 export interface RequestExample {
   name: string | null;
@@ -152,4 +184,7 @@ export interface RequestDetail {
   examples: RequestExample[];
   /** Collection and folder variables, outermost first. */
   variables: ScopedVariable[];
+  version: RequestVersion;
+  /** When it was archived (ISO 8601); null when it is not. */
+  archived_at: string | null;
 }

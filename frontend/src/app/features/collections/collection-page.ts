@@ -13,10 +13,11 @@ import {
 } from '@angular/core';
 import { rxResource, toSignal } from '@angular/core/rxjs-interop';
 import { Title } from '@angular/platform-browser';
-import { NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router';
+import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { filter, map, startWith } from 'rxjs';
 
 import { toApiError } from '../../core/api/api-error';
+import { CollectionChanges } from '../../core/collections/collection-changes';
 import { CollectionsService } from '../../core/collections/collections.service';
 import { ErrorMessage } from '../../shared/ui/error-message/error-message';
 import { LoadingIndicator } from '../../shared/ui/loading-indicator/loading-indicator';
@@ -26,15 +27,19 @@ import {
   buildTree,
   type CollectionTree,
   folderOptions,
-  foldersWithMethods,
+  foldersWithMatches,
   methodsIn,
   type SortOrder,
   type TreeRow,
+  versionOptions,
   visibleRows,
 } from './collection-tree';
 
 /** Height of one tree row in pixels; the virtual scroll viewport needs it. */
 export const TREE_ROW_HEIGHT = 32;
+
+/** The version select's "All versions" value; version labels cannot start with "*". */
+const ALL_VERSIONS = '*';
 
 @Component({
   selector: 'app-collection-page',
@@ -44,9 +49,12 @@ export const TREE_ROW_HEIGHT = 32;
     LoadingIndicator,
     MethodBadge,
     RouterLink,
+    RouterLinkActive,
     RouterOutlet,
     ScrollingModule,
   ],
+  // Views in the outlet report archived or re-versioned requests here.
+  providers: [CollectionChanges],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './collection-page.html',
   styleUrl: './collection-page.scss',
@@ -58,8 +66,10 @@ export class CollectionPage {
   private readonly collectionsService = inject(CollectionsService);
   private readonly router = inject(Router);
   private readonly title = inject(Title);
+  private readonly changes = inject(CollectionChanges);
 
   protected readonly rowHeight = TREE_ROW_HEIGHT;
+  protected readonly allVersions = ALL_VERSIONS;
 
   protected readonly collection = rxResource({
     params: () => this.collectionId(),
@@ -84,6 +94,16 @@ export class CollectionPage {
     const tree = this.tree();
     return tree ? folderOptions(tree) : [];
   });
+  protected readonly versions = computed(() =>
+    this.items.hasValue() ? versionOptions(this.items.value()) : [],
+  );
+  /** Versions are shown once any request has a known one. */
+  protected readonly hasVersions = computed(() =>
+    this.versions().some((option) => option.label !== 'Unknown version'),
+  );
+
+  /** Whether the panel on the right shows a route, such as a request or the archived list. */
+  protected readonly outletActive = signal(false);
 
   /** The request open in the panel on the right, from the current URL. */
   protected readonly selectedRequestId = toSignal(
@@ -96,13 +116,21 @@ export class CollectionPage {
   );
 
   protected readonly selectedMethods = signal<ReadonlySet<string>>(new Set());
+  protected readonly selectedVersion = signal<string | null>(null);
   protected readonly folderId = signal<string | null>(null);
   protected readonly sort = signal<SortOrder>('collection');
 
-  /** Open folders. Reset when the collection loads: top-level folders and the open request. */
+  /**
+   * Open folders. When a collection loads: its top-level folders and those above the open
+   * request. When the same collection reloads after a change, the open folders stay open.
+   */
   protected readonly expanded = linkedSignal<CollectionTree | null, ReadonlySet<string>>({
     source: this.tree,
-    computation: (tree) => (tree ? untracked(() => this.initialExpansion(tree)) : new Set()),
+    computation: (tree, previous) => {
+      if (!tree) return new Set();
+      if (previous?.source) return previous.value;
+      return untracked(() => this.initialExpansion(tree));
+    },
   });
 
   protected readonly rows = computed(() => {
@@ -110,13 +138,17 @@ export class CollectionPage {
     if (!tree) return [];
     return visibleRows(tree, this.expanded(), {
       methods: this.selectedMethods(),
+      version: this.selectedVersion(),
       folderId: this.folderId(),
       sort: this.sort(),
     });
   });
 
   protected readonly filtering = computed(
-    () => this.selectedMethods().size > 0 || this.folderId() !== null,
+    () =>
+      this.selectedMethods().size > 0 ||
+      this.selectedVersion() !== null ||
+      this.folderId() !== null,
   );
 
   constructor() {
@@ -124,6 +156,14 @@ export class CollectionPage {
       if (this.collection.hasValue()) {
         this.title.setTitle(`${this.collection.value().name} · CollectIQ`);
       }
+    });
+    // Reloading keeps the current values on screen until the new ones arrive.
+    effect(() => {
+      if (this.changes.count() === 0) return;
+      untracked(() => {
+        this.collection.reload();
+        this.items.reload();
+      });
     });
   }
 
@@ -152,14 +192,13 @@ export class CollectionPage {
     const methods = new Set(this.selectedMethods());
     if (!methods.delete(method)) methods.add(method);
     this.selectedMethods.set(methods);
+    this.openMatchingFolders();
+  }
 
-    // Open every folder holding a match, so the matches are visible straight away.
-    const tree = this.tree();
-    if (tree && methods.size > 0) {
-      this.expanded.update(
-        (expanded) => new Set([...expanded, ...foldersWithMethods(tree, methods)]),
-      );
-    }
+  protected selectVersion(event: Event): void {
+    const value = (event.target as HTMLSelectElement).value;
+    this.selectedVersion.set(value === ALL_VERSIONS ? null : value);
+    this.openMatchingFolders();
   }
 
   protected selectFolder(event: Event): void {
@@ -173,11 +212,20 @@ export class CollectionPage {
 
   protected clearFilters(): void {
     this.selectedMethods.set(new Set());
+    this.selectedVersion.set(null);
     this.folderId.set(null);
   }
 
   protected trackRow(_index: number, row: TreeRow): string {
     return row.node.item.id;
+  }
+
+  /** Open every folder holding a match, so the matches are visible straight away. */
+  private openMatchingFolders(): void {
+    const tree = this.tree();
+    if (!tree) return;
+    const filter = { methods: this.selectedMethods(), version: this.selectedVersion() };
+    this.expanded.update((expanded) => new Set([...expanded, ...foldersWithMatches(tree, filter)]));
   }
 
   private currentRequestId(): string | null {

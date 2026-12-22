@@ -16,6 +16,7 @@ const imported: CollectionImportResult = {
   source: 'file',
   source_filename: 'petstore.json',
   request_count: 5,
+  archived_count: 0,
   folder_count: 2,
   warnings: [],
   created_at: '2026-12-22T10:00:00Z',

@@ -23,6 +23,13 @@ export const routes: Routes = [
           import('./features/collections/collection-page').then((module) => module.CollectionPage),
         children: [
           {
+            path: 'archived',
+            loadComponent: () =>
+              import('./features/collections/archived-requests').then(
+                (module) => module.ArchivedRequests,
+              ),
+          },
+          {
             path: 'requests/:requestId',
             loadComponent: () =>
               import('./features/request-detail/request-detail-page').then(

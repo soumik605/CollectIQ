@@ -6,6 +6,7 @@ import type {
   KeyValue,
   RequestBody,
   RequestDetail,
+  RequestVersion,
   ResolvedAuth,
   ScopedVariable,
   Variable,
@@ -222,4 +223,30 @@ export function scopedVariableRows(variables: readonly ScopedVariable[]): KeyVal
     secret: isSecretVariable(variable),
     note: variable.overridden ? 'overridden' : undefined,
   }));
+}
+
+/** Labels a user may assign: letters, digits, dots, dashes and underscores, such as "v2". */
+export const VERSION_LABEL = /^[A-Za-z0-9][A-Za-z0-9._-]{0,31}$/;
+
+/** Why the request has its version, in a sentence. */
+export function versionExplanation(version: RequestVersion): string {
+  const detected = detectedVersionText(version);
+  if (version.assigned) {
+    const set = version.value === null ? 'Marked as unknown by you.' : 'Set by you.';
+    return `${set} ${detected}`;
+  }
+  return detected;
+}
+
+function detectedVersionText(version: RequestVersion): string {
+  if (version.detected === null || version.source === null) {
+    return 'No version was found in the URL path, the request name or its folders.';
+  }
+  const evidence = version.evidence ?? '';
+  const where = {
+    url: `the URL path segment “${evidence}”`,
+    name: 'the request name',
+    folder: `folder “${evidence}”`,
+  }[version.source];
+  return `Detected ${version.detected} from ${where}.`;
 }
