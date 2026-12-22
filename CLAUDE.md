@@ -11,8 +11,8 @@ JSON is in scope; OpenAPI, documentation URLs and Postman environment files are 
 
 Done so far: all of Milestone 1 (service foundation, import with validation, parsing into stored
 folders and requests), and from Milestone 2 the collection explorer (`collection_service.py`,
-frontend `features/collections/`). Next up: Milestone 2, the API detail view, which replaces the
-request overview panel (`request-overview-panel.ts`) with tabs for every request field.
+frontend `features/collections/`) and the API detail view (`app/postman/request_view.py`, frontend
+`features/request-detail/`). Next up: Milestone 2, version grouping and temporary archive.
 
 ## Layout
 
@@ -81,6 +81,13 @@ If a virtualenv is active globally (for example from pyenv), `uv` warns that it 
 - The explorer tree logic is pure functions in `features/collections/collection-tree.ts`; keep it
   iterative (no recursion), since folders can nest thousands deep. Large lists use CDK virtual
   scroll.
+- Describe one request with `describe_request` (`app/postman/request_view.py`): it adds what the
+  request inherits (auth with its source, scripts in run order, variables in scope) from the
+  stored JSON of its collection and folders (`CollectionRepository.folders_above`).
+- `required` is set only from an explicit "Required"/"Optional" at the start of a description.
+  Never infer it.
+- In the frontend, show text that may hold placeholders with `app-variable-text`, and values that
+  may be secrets with `app-secret-value` (masked until shown).
 
 ## Frontend conventions
 

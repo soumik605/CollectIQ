@@ -116,12 +116,23 @@ A rejected import writes nothing.
 | `GET :8000/api/v1/collections` | The user's collections, newest first, with request and folder counts |
 | `GET :8000/api/v1/collections/{id}` | One collection's summary |
 | `GET :8000/api/v1/collections/{id}/items` | Every folder and request as a flat list (`parent_id`, `position`, `name`, `method`, `path`); the client builds the tree |
-| `GET :8000/api/v1/collections/{id}/requests/{request_id}` | One request's stored overview: method, URL, description and the folders it is in |
+| `GET :8000/api/v1/collections/{id}/requests/{request_id}` | One request in full: URL parts, headers, body, saved examples, and what it inherits: the auth in effect and where it is set, scripts in run order, and the collection and folder variables in scope |
 
 The explorer builds the tree, filters and sorts in the browser and renders only the visible rows
 (Angular CDK virtual scroll), so a collection with tens of thousands of requests stays responsive.
 For reference, 43,000 requests make an 8 MB items response; compress responses at the reverse
 proxy when deploying.
+
+Selecting a request opens its detail view, with tabs for Params, Headers, Body, Auth, Scripts,
+Examples and Variables. Every value comes from the stored collection:
+
+- `{{variable}}` placeholders are highlighted; hovering one shows its value and whether it is set
+  by the collection or a folder, or is left to an environment or script.
+- The Auth tab says whether auth is set on the request or inherited from a folder or the collection.
+- Required and Optional are shown only when a description starts with "Required" or "Optional"
+  (for example `(Required) Order status`); they are never guessed.
+- Values with secret-looking keys (password, token, API key and so on) are masked until shown.
+- Headers and bodies have a structured view (tables, formatted JSON) and the raw text.
 
 ## How a collection is stored
 
