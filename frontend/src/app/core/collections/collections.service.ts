@@ -7,7 +7,7 @@ import type {
   CollectionImportResult,
   CollectionItem,
   CollectionSummary,
-  RequestOverview,
+  RequestDetail,
 } from './collection.models';
 
 @Injectable({ providedIn: 'root' })
@@ -33,8 +33,9 @@ export class CollectionsService {
     );
   }
 
-  getRequest(collectionId: string, requestId: string): Observable<RequestOverview> {
-    return this.http.get<RequestOverview>(
+  /** One request with what it inherits from its folders and the collection. */
+  getRequest(collectionId: string, requestId: string): Observable<RequestDetail> {
+    return this.http.get<RequestDetail>(
       `${this.baseUrl}/collections/${encodeURIComponent(collectionId)}/requests/${encodeURIComponent(requestId)}`,
     );
   }

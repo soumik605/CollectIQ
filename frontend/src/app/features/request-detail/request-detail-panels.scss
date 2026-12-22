@@ -1,0 +1,80 @@
+// Shared by the request detail page and its tab panels.
+
+h3 {
+  margin: var(--space-4) 0 var(--space-2);
+  font-size: 0.95rem;
+
+  &:first-child {
+    margin-top: 0;
+  }
+}
+
+h4 {
+  margin: var(--space-3) 0 var(--space-1);
+  color: var(--color-text-muted);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+pre {
+  margin: 0;
+  padding: var(--space-3);
+  border-radius: var(--radius);
+  background: var(--color-bg);
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  overflow-x: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+code {
+  font-family: var(--font-mono);
+}
+
+.empty,
+.note {
+  margin: 0 0 var(--space-2);
+  color: var(--color-text-muted);
+  font-size: 0.875rem;
+}
+
+.note {
+  margin-top: var(--space-2);
+  font-size: 0.8rem;
+}
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-bottom: var(--space-2);
+}
+
+.mode {
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.source {
+  margin: 0 0 var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border-left: 3px solid var(--color-border);
+  background: var(--color-bg);
+  font-size: 0.875rem;
+
+  &.inherited {
+    border-left-color: var(--color-primary);
+  }
+}
+
+.tag {
+  display: inline-block;
+  margin-left: var(--space-1);
+  padding: 0 0.35rem;
+  border-radius: 999px;
+  background: var(--color-bg);
+  color: var(--color-text-muted);
+  font-size: 0.7rem;
+}

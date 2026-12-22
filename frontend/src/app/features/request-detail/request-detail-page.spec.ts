@@ -1,0 +1,212 @@
+import { HttpErrorResponse } from '@angular/common/http';
+import { TestBed } from '@angular/core/testing';
+import { of, throwError } from 'rxjs';
+import { describe, expect, it } from 'vitest';
+
+import type { RequestDetail } from '../../core/collections/collection.models';
+import { CollectionsService } from '../../core/collections/collections.service';
+import { RequestDetailPage } from './request-detail-page';
+import { restoreOrder } from './request-detail.testing';
+
+async function open(request: RequestDetail | 'missing' = restoreOrder) {
+  TestBed.configureTestingModule({
+    providers: [
+      {
+        provide: CollectionsService,
+        useValue: {
+          getRequest: () =>
+            request === 'missing'
+              ? throwError(
+                  () =>
+                    new HttpErrorResponse({
+                      status: 404,
+                      error: {
+                        error: {
+                          code: 'not_found',
+                          message: 'This request does not exist in the collection.',
+                        },
+                      },
+                    }),
+                )
+              : of(request),
+        },
+      },
+    ],
+  });
+  const fixture = TestBed.createComponent(RequestDetailPage);
+  fixture.componentRef.setInput('collectionId', 'c-1');
+  fixture.componentRef.setInput('requestId', 'r-restore');
+  await fixture.whenStable();
+  const page = fixture.nativeElement as HTMLElement;
+
+  const text = (selector: string) => page.querySelector(selector)?.textContent.trim() ?? '';
+  const panel = () => text('[role="tabpanel"]').replace(/\s+/g, ' ');
+  /** Each table row in the open tab, as its cells' text; a cell's parts joined by spaces. */
+  const rows = () =>
+    Array.from(page.querySelectorAll('[role="tabpanel"] tbody tr'), (row) =>
+      Array.from(row.querySelectorAll('td'), (cell) =>
+        Array.from(cell.querySelectorAll('code, .tag'), (part) => part.textContent.trim())
+          .concat(cell.classList.contains('description') ? [cell.textContent.trim()] : [])
+          .join(' '),
+      ),
+    );
+  const click = async (label: string) => {
+    const target = Array.from(page.querySelectorAll<HTMLElement>('button')).find((button) =>
+      button.textContent.trim().startsWith(label),
+    );
+    if (!target) throw new Error(`No button labelled "${label}"`);
+    target.click();
+    await fixture.whenStable();
+  };
+  return { fixture, page, text, panel, rows, click };
+}
+
+describe('RequestDetailPage', () => {
+  it('shows the overview: folders, name, method, URL and description', async () => {
+    const { page, text } = await open();
+
+    expect(text('.folders')).toBe('Orders / Archive');
+    expect(text('h2')).toBe('Restore order');
+    expect(text('.url')).toBe('POST{{baseUrl}}/orders/:orderId/restore?notify={{notify}}');
+    expect(text('.description')).toBe('Undo a cancellation.');
+    const actions = Array.from(page.querySelectorAll<HTMLButtonElement>('.actions button'));
+    expect(actions.map((button) => [button.textContent.trim(), button.disabled])).toEqual([
+      ['Chat with this API', true],
+      ['Run this API', true],
+    ]);
+  });
+
+  it('explains each placeholder in its tooltip', async () => {
+    const { page } = await open();
+
+    const placeholders = Array.from(page.querySelectorAll('.url .placeholder'));
+    expect(placeholders.map((part) => part.getAttribute('title'))).toEqual([
+      '{{baseUrl}} = “https://orders.shop.test”, from folder “Orders”',
+      '{{notify}}: not defined in this collection. It is set by an environment, globals or a script.',
+    ]);
+    expect(placeholders[1].classList).toContain('undefined');
+  });
+
+  it('shows query parameters and path variables, marking only what the collection marks', async () => {
+    const { page, rows } = await open();
+
+    expect(rows()).toEqual([
+      ['notify Optional', '{{notify}}', '(Optional) Email the customer'],
+      ['orderId', '42', 'Order ID'],
+    ]);
+    expect(page.querySelectorAll('.tag.required')).toHaveLength(0);
+  });
+
+  it('shows headers as a table or as raw text', async () => {
+    const { page, rows, click } = await open();
+
+    await click('Headers');
+    expect(rows()).toEqual([
+      ['Content-Type', 'application/json', ''],
+      ['X-Trace Disabled', 'on', ''],
+    ]);
+
+    await click('Raw');
+    expect(page.querySelector('[role="tabpanel"] pre')?.textContent).toBe(
+      'Content-Type: application/json\n// X-Trace: on',
+    );
+  });
+
+  it('formats a JSON body and can show it as written', async () => {
+    const { page, click } = await open();
+
+    await click('Body');
+    expect(page.querySelector('[role="tabpanel"] pre')?.textContent).toBe(
+      '{\n  "reason": "mistake"\n}',
+    );
+
+    await click('Raw');
+    expect(page.querySelector('[role="tabpanel"] pre')?.textContent).toBe('{"reason":"mistake"}');
+  });
+
+  it('says where inherited auth comes from and masks secrets until shown', async () => {
+    const { panel, click, text } = await open();
+
+    expect(text('#tab-auth')).toBe('Auth inherited');
+    await click('Auth');
+    expect(panel()).toContain('Basic auth · Inherited from folder “Orders”.');
+    expect(panel()).toContain('admin');
+    expect(panel()).not.toContain('s3cret-value');
+
+    await click('Show');
+    expect(panel()).toContain('s3cret-value');
+  });
+
+  it('lists scripts in run order with where each is set', async () => {
+    const { page, click } = await open();
+
+    await click('Scripts');
+
+    expect(
+      Array.from(page.querySelectorAll('.script-source'), (source) => source.textContent.trim()),
+    ).toEqual(['From the collection “Shop API”', 'From folder “Orders”', 'From this request']);
+  });
+
+  it('shows saved examples with formatted bodies', async () => {
+    const { page, click } = await open();
+
+    await click('Examples');
+
+    expect(page.querySelector('summary')?.textContent.replace(/\s+/g, ' ').trim()).toBe(
+      '200 OK Restored',
+    );
+    expect(page.querySelector('.example pre')?.textContent).toBe('{\n  "id": 42\n}');
+  });
+
+  it('lists the variables used and those defined, marking overridden ones', async () => {
+    const { rows, click } = await open();
+
+    await click('Variables');
+
+    expect(rows()).toEqual([
+      // Used by this request
+      ['baseUrl', 'https://orders.shop.test', 'From folder “Orders”'],
+      [
+        'notify not defined here',
+        '',
+        'Not defined in this collection: set by an environment, globals or a script',
+      ],
+      // Defined in the collection
+      ['baseUrl overridden', 'https://api.shop.test', 'From the collection “Shop API”'],
+      ['baseUrl', 'https://orders.shop.test', 'From folder “Orders”'],
+    ]);
+  });
+
+  it('moves between tabs with the arrow keys', async () => {
+    const { fixture, page, text } = await open();
+
+    page
+      .querySelector('[role="tab"]')
+      ?.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
+    await fixture.whenStable();
+
+    expect(text('[aria-selected="true"]')).toBe('Variables 2');
+  });
+
+  it('explains a request with no body, auth or examples', async () => {
+    const { panel, click } = await open({
+      ...restoreOrder,
+      body: null,
+      auth: { auth: null, scope: null },
+      examples: [],
+    });
+
+    await click('Body');
+    expect(panel()).toBe('This request has no body.');
+    await click('Auth');
+    expect(panel()).toBe('No auth is set on this request, its folders or the collection.');
+    await click('Examples');
+    expect(panel()).toBe('No saved examples.');
+  });
+
+  it('shows an error when the request cannot be loaded', async () => {
+    const { page } = await open('missing');
+
+    expect(page.textContent).toContain('This request does not exist in the collection.');
+  });
+});

@@ -1,0 +1,173 @@
+@if (error(); as error) {
+  <app-error-message
+    title="The request could not be loaded"
+    [message]="error.message"
+    [requestId]="error.requestId"
+    (retry)="request.reload()"
+  />
+} @else if (request.hasValue()) {
+  @let detail = request.value();
+  <article>
+    <header class="overview">
+      @if (detail.folders.length > 0) {
+        <p class="folders">{{ detail.folders.join(' / ') }}</p>
+      }
+      <h2>{{ detail.name || '(unnamed request)' }}</h2>
+      <div class="url">
+        <app-method-badge [method]="detail.method" />
+        @if (detail.url) {
+          <code><app-variable-text [text]="detail.url.raw" /></code>
+        } @else {
+          <span class="muted">This request has no URL.</span>
+        }
+      </div>
+      @if (detail.description) {
+        <p class="description">{{ detail.description }}</p>
+      }
+      <div class="actions">
+        <button type="button" disabled>Chat with this API</button>
+        <button type="button" class="primary" disabled>Run this API</button>
+        <span class="muted">Chat and running requests are coming in a later version.</span>
+      </div>
+    </header>
+
+    <div class="tabs" role="tablist" aria-label="Request details">
+      @for (item of tabs(); track item.id) {
+        <button
+          type="button"
+          role="tab"
+          [id]="'tab-' + item.id"
+          [attr.aria-selected]="tab() === item.id"
+          [attr.aria-controls]="'panel-' + item.id"
+          [tabIndex]="tab() === item.id ? 0 : -1"
+          (click)="tab.set(item.id)"
+          (keydown)="onTabKeydown($event)"
+        >
+          {{ item.label }}
+          @if (item.hint) {
+            <span class="hint">{{ item.hint }}</span>
+          }
+        </button>
+      }
+    </div>
+
+    <section
+      class="panel"
+      role="tabpanel"
+      [id]="'panel-' + tab()"
+      [attr.aria-labelledby]="'tab-' + tab()"
+    >
+      @switch (tab()) {
+        @case ('params') {
+          <h3>Query parameters</h3>
+          @if (queryRows().length > 0) {
+            <app-key-value-table [rows]="queryRows()" keyLabel="Parameter" />
+          } @else {
+            <p class="empty">No query parameters.</p>
+          }
+          <h3>Path variables</h3>
+          @if (pathRows().length > 0) {
+            <app-key-value-table [rows]="pathRows()" keyLabel="Variable" />
+          } @else {
+            <p class="empty">No path variables.</p>
+          }
+        }
+        @case ('headers') {
+          @if (headerRows().length === 0) {
+            <p class="empty">This request sets no headers.</p>
+          } @else {
+            <div class="toolbar">
+              <span></span>
+              <app-view-switch [(mode)]="headersMode" />
+            </div>
+            @if (headersMode() === 'raw') {
+              <pre><app-variable-text [text]="headersText()" /></pre>
+            } @else {
+              <app-key-value-table [rows]="headerRows()" keyLabel="Header" />
+            }
+          }
+          <p class="note">
+            Headers added by the auth settings, such as Authorization, are on the Auth tab.
+          </p>
+        }
+        @case ('body') {
+          <app-request-body-view [body]="detail.body" />
+        }
+        @case ('auth') {
+          <app-request-auth-view [resolved]="detail.auth" />
+        }
+        @case ('scripts') {
+          @if (detail.scripts.length === 0) {
+            <p class="empty">No scripts run for this request.</p>
+          } @else {
+            <p class="note">
+              Postman runs these in order: collection, then folders, then the request.
+            </p>
+            @for (group of scriptGroups(); track group.title) {
+              @if (group.scripts.length > 0) {
+                <h3>{{ group.title }}</h3>
+                @for (script of group.scripts; track $index) {
+                  <div class="script">
+                    <p class="script-source">
+                      From {{ scopeLabel(script.scope) }}
+                      @if (script.disabled) {
+                        <span class="tag">Disabled</span>
+                      }
+                    </p>
+                    <pre>{{ script.source }}</pre>
+                  </div>
+                }
+              }
+            }
+          }
+        }
+        @case ('examples') {
+          @for (example of examples(); track $index) {
+            <details class="example" [open]="$first">
+              <summary>
+                @if (example.code !== null) {
+                  <span class="status" [class.failure]="example.code >= 400">
+                    {{ example.code }} {{ example.status }}
+                  </span>
+                }
+                {{ example.name || '(unnamed example)' }}
+              </summary>
+              @if (example.headers.length > 0) {
+                <h4>Headers</h4>
+                <app-key-value-table [rows]="example.headerRows" keyLabel="Header" />
+              }
+              <h4>Body</h4>
+              @if (example.shownBody) {
+                <pre><app-variable-text [text]="example.shownBody" /></pre>
+              } @else {
+                <p class="empty">No body.</p>
+              }
+            </details>
+          } @empty {
+            <p class="empty">No saved examples.</p>
+          }
+        }
+        @case ('variables') {
+          <h3>Used by this request</h3>
+          @if (usedRows().length > 0) {
+            <app-key-value-table [rows]="usedRows()" keyLabel="Placeholder" />
+          } @else {
+            <p class="empty">This request uses no variable placeholders.</p>
+          }
+          <h3>Defined in the collection</h3>
+          @if (scopedRows().length > 0) {
+            <p class="note">
+              Collection variables first, then each folder's. When a key is defined twice, the one
+              nearest the request is used.
+            </p>
+            <app-key-value-table [rows]="scopedRows()" keyLabel="Variable" />
+          } @else {
+            <p class="empty">The collection and its folders define no variables.</p>
+          }
+        }
+      }
+    </section>
+  </article>
+} @else {
+  <app-loading-indicator label="Loading request…" />
+}

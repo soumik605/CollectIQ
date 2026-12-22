@@ -25,8 +25,8 @@ export const routes: Routes = [
           {
             path: 'requests/:requestId',
             loadComponent: () =>
-              import('./features/collections/request-overview-panel').then(
-                (module) => module.RequestOverviewPanel,
+              import('./features/request-detail/request-detail-page').then(
+                (module) => module.RequestDetailPage,
               ),
           },
         ],

@@ -6,14 +6,11 @@ import { RouterTestingHarness } from '@angular/router/testing';
 import { of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type {
-  CollectionItem,
-  CollectionSummary,
-  RequestOverview,
-} from '../../core/collections/collection.models';
+import type { CollectionItem, CollectionSummary } from '../../core/collections/collection.models';
 import { CollectionsService } from '../../core/collections/collections.service';
 import { CollectionPage } from './collection-page';
-import { RequestOverviewPanel } from './request-overview-panel';
+import { RequestDetailPage } from '../request-detail/request-detail-page';
+import { restoreOrder } from '../request-detail/request-detail.testing';
 
 const summary: CollectionSummary = {
   id: 'c-1',
@@ -75,18 +72,6 @@ const items: CollectionItem[] = [
   },
 ];
 
-const restore: RequestOverview = {
-  id: 'r-restore',
-  collection_id: 'c-1',
-  name: 'Restore order',
-  method: 'POST',
-  url: '{{baseUrl}}/orders/:id/restore',
-  path: '/orders/:id/restore',
-  description: 'Undo a cancellation.',
-  postman_id: null,
-  folders: ['Orders', 'Archive'],
-};
-
 interface Setup {
   summary?: CollectionSummary;
   items?: CollectionItem[];
@@ -102,7 +87,7 @@ async function open(url: string, setup: Setup = {}) {
           {
             path: 'collections/:collectionId',
             component: CollectionPage,
-            children: [{ path: 'requests/:requestId', component: RequestOverviewPanel }],
+            children: [{ path: 'requests/:requestId', component: RequestDetailPage }],
           },
         ],
         // The same router settings as app.config.ts.
@@ -127,7 +112,7 @@ async function open(url: string, setup: Setup = {}) {
           getItems: () => of(setup.items ?? items),
           getRequest: (_collectionId: string, requestId: string) => {
             requested.push(requestId);
-            return of(restore);
+            return of(restoreOrder);
           },
         },
       },
@@ -204,9 +189,7 @@ describe('CollectionPage', () => {
     expect(requested).toEqual(['r-restore']);
     expect(rows()).toContain('POST Restore order');
     expect(page.querySelector('.request.selected')?.textContent).toContain('Restore order');
-    expect(page.querySelector('app-request-overview-panel')?.textContent).toContain(
-      '{{baseUrl}}/orders/:id/restore',
-    );
+    expect(page.querySelector('app-request-detail-page h2')?.textContent).toBe('Restore order');
     expect(page.querySelector('.folders')?.textContent).toBe('Orders / Archive');
   });
 
