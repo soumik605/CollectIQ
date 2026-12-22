@@ -87,7 +87,7 @@ def validate_against_schema(document: object) -> None:
     errors = list(islice(_detailed_validator().iter_errors(document), MAX_REPORTED_ERRORS))
     if errors:
         raise InvalidCollectionError(
-            "The file is not a valid Postman Collection v2.1.",
+            "This is not a valid Postman Collection v2.1.",
             details=[_describe(error) for error in errors],
         )
     # The validators disagree. The detailed one is the reference implementation, so accept.
