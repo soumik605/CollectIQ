@@ -1,0 +1,44 @@
+<div class="page-header">
+  <h1>Collections</h1>
+  <a class="button primary" routerLink="/import">Import collection</a>
+</div>
+
+@if (error(); as error) {
+  <app-error-message
+    title="The collections could not be loaded"
+    [message]="error.message"
+    [requestId]="error.requestId"
+    (retry)="collections.reload()"
+  />
+} @else if (collections.hasValue()) {
+  @let list = collections.value();
+  @if (list.length === 0) {
+    <div class="empty">
+      <p class="empty-title">No collections yet</p>
+      <p>Import a Postman Collection v2.1 file to browse its folders and requests.</p>
+      <a class="button primary" routerLink="/import">Import a collection</a>
+    </div>
+  } @else {
+    <ul class="collections">
+      @for (collection of list; track collection.id) {
+        <li>
+          <a class="card" [routerLink]="['/collections', collection.id]">
+            <span class="name">{{ collection.name }}</span>
+            @if (collection.description) {
+              <span class="description">{{ collection.description }}</span>
+            }
+            <span class="meta">
+              {{ collection.request_count }}
+              {{ collection.request_count === 1 ? 'request' : 'requests' }} ·
+              {{ collection.folder_count }}
+              {{ collection.folder_count === 1 ? 'folder' : 'folders' }} · Imported
+              {{ collection.created_at | date: 'medium' }}
+            </span>
+          </a>
+        </li>
+      }
+    </ul>
+  }
+} @else {
+  <app-loading-indicator label="Loading collections…" />
+}

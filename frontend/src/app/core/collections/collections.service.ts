@@ -3,12 +3,41 @@ import { inject, Injectable } from '@angular/core';
 import type { Observable } from 'rxjs';
 
 import { API_BASE_URL } from '../api/api-config';
-import type { CollectionImportResult } from './collection.models';
+import type {
+  CollectionImportResult,
+  CollectionItem,
+  CollectionSummary,
+  RequestOverview,
+} from './collection.models';
 
 @Injectable({ providedIn: 'root' })
 export class CollectionsService {
   private readonly http = inject(HttpClient);
   private readonly baseUrl = inject(API_BASE_URL);
+
+  /** The user's collections, newest first. */
+  list(): Observable<CollectionSummary[]> {
+    return this.http.get<CollectionSummary[]>(`${this.baseUrl}/collections`);
+  }
+
+  get(collectionId: string): Observable<CollectionSummary> {
+    return this.http.get<CollectionSummary>(
+      `${this.baseUrl}/collections/${encodeURIComponent(collectionId)}`,
+    );
+  }
+
+  /** Every folder and request of a collection, as a flat list. */
+  getItems(collectionId: string): Observable<CollectionItem[]> {
+    return this.http.get<CollectionItem[]>(
+      `${this.baseUrl}/collections/${encodeURIComponent(collectionId)}/items`,
+    );
+  }
+
+  getRequest(collectionId: string, requestId: string): Observable<RequestOverview> {
+    return this.http.get<RequestOverview>(
+      `${this.baseUrl}/collections/${encodeURIComponent(collectionId)}/requests/${encodeURIComponent(requestId)}`,
+    );
+  }
 
   /** Uploads a Postman v2.1 collection file. */
   importFile(file: File): Observable<CollectionImportResult> {

@@ -7,6 +7,7 @@ import {
   signal,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { RouterLink } from '@angular/router';
 
 import { environment } from '../../../environments/environment';
 import { type ApiError, toApiError } from '../../core/api/api-error';
@@ -42,7 +43,7 @@ export function checkText(text: string, maxSizeMb: number): string | undefined {
 
 @Component({
   selector: 'app-import-page',
-  imports: [ErrorMessage],
+  imports: [ErrorMessage, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './import-page.html',
   styleUrl: './import-page.scss',

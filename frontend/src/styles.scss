@@ -46,13 +46,17 @@ body {
   margin: 0;
 }
 
-button {
+// `.button` gives a link the look of a button, for actions that navigate.
+button,
+.button {
+  display: inline-block;
   padding: var(--space-2) var(--space-4);
   border: 1px solid var(--color-border);
   border-radius: var(--radius);
   background: var(--color-surface);
   color: var(--color-text);
   font: inherit;
+  text-decoration: none;
   cursor: pointer;
 
   &:hover:not(:disabled) {
@@ -62,6 +66,17 @@ button {
   &:disabled {
     cursor: default;
     opacity: 0.6;
+  }
+
+  &.primary {
+    border-color: var(--color-primary);
+    background: var(--color-primary);
+    color: #fff;
+
+    &:hover:not(:disabled) {
+      background: var(--color-primary);
+      filter: brightness(1.1);
+    }
   }
 }
 

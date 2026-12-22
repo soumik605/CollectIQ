@@ -41,6 +41,25 @@ describe('CollectionsService', () => {
     http.verify();
   });
 
+  it('lists collections', async () => {
+    const result = firstValueFrom(service.list());
+
+    http.expectOne('http://api.test/api/v1/collections').flush([imported]);
+
+    expect(await result).toEqual([imported]);
+  });
+
+  it('loads a collection, its items and one request by ID', () => {
+    service.get('c-1').subscribe();
+    service.getItems('c-1').subscribe();
+    service.getRequest('c-1', 'r/2').subscribe();
+
+    http.expectOne('http://api.test/api/v1/collections/c-1').flush(imported);
+    http.expectOne('http://api.test/api/v1/collections/c-1/items').flush([]);
+    // IDs are encoded, so a malformed one cannot change the path.
+    http.expectOne('http://api.test/api/v1/collections/c-1/requests/r%2F2').flush({});
+  });
+
   it('uploads a file as multipart form data', async () => {
     const file = new File(['{}'], 'petstore.json', { type: 'application/json' });
     const result = firstValueFrom(service.importFile(file));

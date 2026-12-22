@@ -51,6 +51,7 @@ interface NavItem {
 })
 export class Sidebar {
   protected readonly navItems: readonly NavItem[] = [
+    { path: '/collections', label: 'Collections' },
     { path: '/import', label: 'Import collection' },
     { path: '/status', label: 'System status' },
   ];

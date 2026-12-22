@@ -1,5 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { type Observable, of, throwError } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -26,7 +27,7 @@ function jsonFile(name: string, content = '{}'): File {
 
 async function render(service: Partial<CollectionsService>) {
   TestBed.configureTestingModule({
-    providers: [{ provide: CollectionsService, useValue: service }],
+    providers: [provideRouter([]), { provide: CollectionsService, useValue: service }],
   });
   const fixture = TestBed.createComponent(ImportPage);
   await fixture.whenStable();
@@ -95,6 +96,9 @@ describe('ImportPage', () => {
     expect(page.textContent).toContain('Collection imported');
     expect(page.textContent).toContain('Petstore');
     expect(page.querySelector('.facts')?.textContent).toContain('5');
+    expect(page.querySelector('a.primary')?.getAttribute('href')).toBe(
+      `/collections/${imported.id}`,
+    );
   });
 
   it('does not upload a file that is not JSON', async () => {

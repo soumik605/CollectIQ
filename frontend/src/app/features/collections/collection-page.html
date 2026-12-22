@@ -1,0 +1,143 @@
+@if (error(); as error) {
+  <app-error-message
+    title="The collection could not be loaded"
+    [message]="error.message"
+    [requestId]="error.requestId"
+    [canRetry]="false"
+  />
+  <p><a routerLink="/collections">Back to collections</a></p>
+} @else if (collection.hasValue()) {
+  @let summary = collection.value();
+
+  <header class="summary">
+    <p class="breadcrumb"><a routerLink="/collections">Collections</a></p>
+    <h1>{{ summary.name }}</h1>
+    @if (summary.description) {
+      <p class="description">{{ summary.description }}</p>
+    }
+    <p class="meta">
+      {{ summary.request_count }} {{ summary.request_count === 1 ? 'request' : 'requests' }} ·
+      {{ summary.folder_count }} {{ summary.folder_count === 1 ? 'folder' : 'folders' }} · Imported
+      {{ summary.created_at | date: 'medium' }}
+      @if (summary.source_filename) {
+        from {{ summary.source_filename }}
+      }
+    </p>
+  </header>
+
+  <div class="workspace">
+    <section class="tree-panel" aria-label="Folders and requests">
+      @if (items.hasValue()) {
+        @if (items.value().length === 0) {
+          <div class="empty">
+            <p class="empty-title">This collection is empty</p>
+            <p>It has no folders or requests. Add requests in Postman, then import it again.</p>
+          </div>
+        } @else {
+          <div class="controls">
+            @if (methods().length > 0) {
+              <div class="methods" role="group" aria-label="Filter by method">
+                @for (method of methods(); track method) {
+                  <button
+                    type="button"
+                    class="chip"
+                    [attr.aria-pressed]="selectedMethods().has(method)"
+                    (click)="toggleMethod(method)"
+                  >
+                    {{ method }}
+                  </button>
+                }
+              </div>
+            }
+            <div class="selects">
+              <label>
+                <span>Folder</span>
+                <select [value]="folderId() ?? ''" (change)="selectFolder($event)">
+                  <option value="">All folders</option>
+                  @for (folder of folders(); track folder.id) {
+                    <option [value]="folder.id">{{ folder.label }}</option>
+                  }
+                </select>
+              </label>
+              <label>
+                <span>Sort</span>
+                <select [value]="sort()" (change)="selectSort($event)">
+                  <option value="collection">Collection order</option>
+                  <option value="name">Name</option>
+                  <option value="method">Method</option>
+                </select>
+              </label>
+            </div>
+            <div class="tree-actions">
+              <button type="button" class="link" (click)="expandAll()">Expand all</button>
+              <button type="button" class="link" (click)="collapseAll()">Collapse all</button>
+              @if (filtering()) {
+                <button type="button" class="link" (click)="clearFilters()">Clear filters</button>
+              }
+            </div>
+          </div>
+
+          @if (summary.request_count === 0) {
+            <p class="note">This collection has folders but no requests.</p>
+          }
+
+          @if (rows().length === 0) {
+            <div class="empty">
+              <p class="empty-title">No requests match these filters</p>
+              <button type="button" (click)="clearFilters()">Clear filters</button>
+            </div>
+          } @else {
+            <cdk-virtual-scroll-viewport class="tree" [itemSize]="rowHeight">
+              <div
+                *cdkVirtualFor="let row of rows(); trackBy: trackRow"
+                class="row"
+                [style.height.px]="rowHeight"
+                [style.padding-left.rem]="0.5 + row.depth * 1.1"
+              >
+                @if (row.node.item.kind === 'folder') {
+                  <button
+                    type="button"
+                    class="folder"
+                    [attr.aria-expanded]="row.expanded"
+                    (click)="toggleFolder(row.node.item.id)"
+                  >
+                    <span class="chevron" [class.open]="row.expanded" aria-hidden="true">›</span>
+                    <span class="name">{{ row.node.item.name || '(unnamed folder)' }}</span>
+                    <span class="count" [class.zero]="row.requestCount === 0">
+                      {{ row.requestCount === 0 ? 'empty' : row.requestCount }}
+                    </span>
+                  </button>
+                } @else {
+                  <a
+                    class="request"
+                    [routerLink]="['requests', row.node.item.id]"
+                    [class.selected]="row.node.item.id === selectedRequestId()"
+                    [attr.aria-current]="row.node.item.id === selectedRequestId() ? 'page' : null"
+                    [title]="row.node.item.path ?? ''"
+                  >
+                    <app-method-badge [method]="row.node.item.method ?? ''" />
+                    <span class="name">{{ row.node.item.name || '(unnamed request)' }}</span>
+                  </a>
+                }
+              </div>
+            </cdk-virtual-scroll-viewport>
+          }
+        }
+      } @else {
+        <app-loading-indicator label="Loading requests…" />
+      }
+    </section>
+
+    <section class="detail-panel" aria-label="Request">
+      @if (selectedRequestId() === null) {
+        <div class="empty">
+          <p class="empty-title">Select a request</p>
+          <p>Choose a request on the left to see its method, URL and description.</p>
+        </div>
+      }
+      <router-outlet />
+    </section>
+  </div>
+} @else {
+  <app-loading-indicator label="Loading collection…" />
+}

@@ -33,7 +33,10 @@
       </ul>
     }
 
-    <button type="button" (click)="importAnother()">Import another collection</button>
+    <div class="summary-actions">
+      <a class="button primary" [routerLink]="['/collections', collection.id]">Open collection</a>
+      <button type="button" (click)="importAnother()">Import another collection</button>
+    </div>
   </section>
 } @else {
   <p class="intro">

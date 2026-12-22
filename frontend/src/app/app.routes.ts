@@ -7,7 +7,30 @@ export const routes: Routes = [
     path: '',
     component: Shell,
     children: [
-      { path: '', pathMatch: 'full', redirectTo: 'import' },
+      { path: '', pathMatch: 'full', redirectTo: 'collections' },
+      {
+        path: 'collections',
+        title: 'Collections · CollectIQ',
+        loadComponent: () =>
+          import('./features/collections/collections-page').then(
+            (module) => module.CollectionsPage,
+          ),
+      },
+      {
+        path: 'collections/:collectionId',
+        title: 'Collection · CollectIQ',
+        loadComponent: () =>
+          import('./features/collections/collection-page').then((module) => module.CollectionPage),
+        children: [
+          {
+            path: 'requests/:requestId',
+            loadComponent: () =>
+              import('./features/collections/request-overview-panel').then(
+                (module) => module.RequestOverviewPanel,
+              ),
+          },
+        ],
+      },
       {
         path: 'import',
         title: 'Import collection · CollectIQ',

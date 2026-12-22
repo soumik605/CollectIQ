@@ -114,17 +114,6 @@ textarea {
   margin-top: var(--space-4);
 }
 
-button.primary {
-  border-color: var(--color-primary);
-  background: var(--color-primary);
-  color: #fff;
-
-  &:hover:not(:disabled) {
-    background: var(--color-primary);
-    filter: brightness(1.1);
-  }
-}
-
 .import-error {
   display: block;
   max-width: 48rem;
@@ -138,7 +127,9 @@ button.primary {
     overflow-wrap: anywhere;
   }
 
-  > button {
+  .summary-actions {
+    display: flex;
+    gap: var(--space-2);
     margin-top: var(--space-4);
   }
 }
