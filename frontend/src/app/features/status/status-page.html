@@ -1,0 +1,49 @@
+<div class="page-header">
+  <h1>System status</h1>
+  <button type="button" (click)="refresh()" [disabled]="status.isLoading()">Refresh</button>
+</div>
+
+@if (error(); as error) {
+  <app-error-message
+    title="The backend is not reachable"
+    [message]="error.message"
+    [requestId]="error.requestId"
+    (retry)="refresh()"
+  />
+} @else if (status.hasValue()) {
+  @let snapshot = status.value();
+
+  <p class="summary" [class.not-ready]="!snapshot.ready">
+    @if (snapshot.ready) {
+      CollectIQ is ready.
+    } @else {
+      CollectIQ is not ready: the database is unavailable.
+    }
+  </p>
+
+  <ul class="services">
+    @for (service of snapshot.services; track service.name) {
+      <li class="service">
+        <div>
+          <p class="name">{{ service.name }}</p>
+          <p class="description">{{ service.description }}</p>
+        </div>
+        <div class="state">
+          <span class="badge" [class.down]="service.check.status === 'down'">
+            {{ service.check.status === 'up' ? 'Up' : 'Down' }}
+          </span>
+          @if (service.check.latency_ms !== undefined) {
+            <span class="detail">{{ service.check.latency_ms | number: '1.0-0' }} ms</span>
+          }
+          @if (service.check.message) {
+            <span class="detail">{{ service.check.message }}</span>
+          }
+        </div>
+      </li>
+    }
+  </ul>
+
+  <p class="checked-at">Last checked {{ snapshot.checkedAt | date: 'mediumTime' }}</p>
+} @else {
+  <app-loading-indicator label="Checking services…" />
+}
