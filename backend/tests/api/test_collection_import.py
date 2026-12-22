@@ -10,6 +10,7 @@ from fastapi.testclient import TestClient
 from httpx2 import Response
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+from sqlalchemy.orm import undefer
 
 from app.core.config import Settings
 from app.main import create_app
@@ -42,7 +43,9 @@ async def load_stored(
     session_factory: async_sessionmaker[AsyncSession], collection_id: str
 ) -> Collection:
     async with session_factory() as session:
-        collection = await session.get(Collection, uuid.UUID(collection_id))
+        collection = await session.get(
+            Collection, uuid.UUID(collection_id), options=[undefer(Collection.original_json)]
+        )
     assert collection is not None
     return collection
 

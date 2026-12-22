@@ -29,12 +29,12 @@ class CollectionImportResponse(BaseModel):
         return cls(
             id=collection.id,
             name=collection.name,
-            description=imported.description,
+            description=collection.description,
             postman_id=collection.postman_id,
             source=collection.source,
             source_filename=collection.source_filename,
-            request_count=imported.counts.requests,
-            folder_count=imported.counts.folders,
+            request_count=imported.request_count,
+            folder_count=imported.folder_count,
             warnings=imported.warnings,
             created_at=collection.created_at,
         )

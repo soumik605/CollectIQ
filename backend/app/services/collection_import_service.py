@@ -8,6 +8,7 @@ import asyncio
 import json
 import time
 import unicodedata
+import uuid
 from dataclasses import dataclass
 from pathlib import PurePosixPath
 from typing import Any, NoReturn
@@ -24,13 +25,14 @@ from app.core.errors import (
 from app.core.logging import get_logger
 from app.models.collection import Collection, ImportSource
 from app.models.user import User
-from app.postman.items import ItemCounts, count_items
+from app.postman.models import ParsedCollection, ParsedItem
+from app.postman.parser import parse_collection
 from app.postman.validation import (
     ensure_supported_format,
     format_location,
     validate_against_schema,
 )
-from app.repositories.collection_repository import CollectionRepository
+from app.repositories.collection_repository import CollectionRepository, NewCollectionItem
 
 logger = get_logger(__name__)
 
@@ -38,10 +40,18 @@ MAX_FILENAME_LENGTH = 255
 
 
 @dataclass(frozen=True)
+class _PreparedImport:
+    document: dict[str, Any]
+    parsed: ParsedCollection
+    collection_id: uuid.UUID
+    items: list[NewCollectionItem]
+
+
+@dataclass(frozen=True)
 class ImportedCollection:
     collection: Collection
-    description: str | None
-    counts: ItemCounts
+    request_count: int
+    folder_count: int
     warnings: list[str]
 
 
@@ -88,7 +98,7 @@ def decode_text(content: bytes) -> str:
 
 
 def read_collection(text: str) -> dict[str, Any]:
-    """Parse and validate the content. CPU-heavy for big files, so it runs in a worker thread."""
+    """Parse the JSON and validate it as a Postman v2.1 collection."""
     document = ensure_supported_format(parse_json(text))
     validate_against_schema(document)
     _ensure_has_name(document)
@@ -148,18 +158,46 @@ def _raise_null_character(path: list[str | int]) -> NoReturn:
     )
 
 
-def _description_text(info: dict[str, Any]) -> str | None:
-    # A v2.1 description is either a string or an object with a "content" string.
-    description = info.get("description")
-    if isinstance(description, dict):
-        description = description.get("content")
-    return description if isinstance(description, str) and description.strip() else None
+def _prepare_import(text: str) -> _PreparedImport:
+    """Everything CPU-heavy, so it can run in a worker thread and keep the event loop free."""
+    document = read_collection(text)
+    parsed = parse_collection(document)
+    collection_id = uuid.uuid4()
+    return _PreparedImport(
+        document=document,
+        parsed=parsed,
+        collection_id=collection_id,
+        items=_new_items(collection_id, parsed.items),
+    )
 
 
-def _warnings_for(counts: ItemCounts) -> list[str]:
-    if counts.requests > 0:
+def _new_items(collection_id: uuid.UUID, items: list[ParsedItem]) -> list[NewCollectionItem]:
+    """IDs are made here, rather than by the database, so each child can point at its parent."""
+    ids = [uuid.uuid4() for _ in items]
+    return [
+        NewCollectionItem(
+            id=ids[index],
+            collection_id=collection_id,
+            parent_id=None if item.parent is None else ids[item.parent],
+            kind=item.kind,
+            position=item.position,
+            name=item.name,
+            postman_id=item.postman_id,
+            source_path=item.source_path,
+            description=item.description,
+            method=item.request.method if item.request else None,
+            url=item.request.url.raw if item.request and item.request.url else None,
+            path=item.request.url.path if item.request and item.request.url else None,
+            raw=json.dumps(item.raw),
+        )
+        for index, item in enumerate(items)
+    ]
+
+
+def _warnings_for(parsed: ParsedCollection) -> list[str]:
+    if parsed.request_count > 0:
         return []
-    if counts.folders > 0:
+    if parsed.folder_count > 0:
         return ["The collection has folders but no requests."]
     return ["The collection is empty: it has no folders or requests."]
 
@@ -174,25 +212,29 @@ async def _import(
     started = time.perf_counter()
     size_bytes = len(text.encode())
     try:
-        document = await asyncio.to_thread(read_collection, text)
+        prepared = await asyncio.to_thread(_prepare_import, text)
     except AppError as exc:
         logger.info(
             "collection_import_rejected", source=source, reason=exc.code, size_bytes=size_bytes
         )
         raise
 
-    info = document["info"]
-    counts = count_items(document["item"])
-    collection = await CollectionRepository(session).add(
+    parsed = prepared.parsed
+    repository = CollectionRepository(session)
+    collection = await repository.add(
         Collection(
+            id=prepared.collection_id,
             user_id=owner.id,
-            name=info["name"].strip(),
-            postman_id=info.get("_postman_id"),
+            name=parsed.name,
+            description=parsed.description,
+            postman_id=parsed.postman_id,
             source=source,
             source_filename=filename,
-            original_json=document,
+            raw=parsed.raw,
+            original_json=prepared.document,
         )
     )
+    await repository.add_items(prepared.items)
     await session.commit()
 
     logger.info(
@@ -200,13 +242,13 @@ async def _import(
         collection_id=str(collection.id),
         source=source,
         size_bytes=size_bytes,
-        request_count=counts.requests,
-        folder_count=counts.folders,
+        request_count=parsed.request_count,
+        folder_count=parsed.folder_count,
         duration_ms=round((time.perf_counter() - started) * 1000),
     )
     return ImportedCollection(
         collection=collection,
-        description=_description_text(info),
-        counts=counts,
-        warnings=_warnings_for(counts),
+        request_count=parsed.request_count,
+        folder_count=parsed.folder_count,
+        warnings=_warnings_for(parsed),
     )
