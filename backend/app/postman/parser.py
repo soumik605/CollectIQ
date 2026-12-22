@@ -11,7 +11,6 @@ from typing import Any, Protocol
 
 from app.postman.models import (
     Auth,
-    AuthLevel,
     AuthParameter,
     Body,
     BodyField,
@@ -22,6 +21,7 @@ from app.postman.models import (
     ParsedItem,
     RequestDetails,
     ResolvedAuth,
+    Scope,
     Script,
     Url,
     Variable,
@@ -34,6 +34,9 @@ JsonObject = dict[str, Any]
 _PendingItem = tuple[JsonObject, int | None, int, list[str | int]]
 
 _URL_SCHEME = re.compile(r"^[A-Za-z][A-Za-z0-9+.-]*://")
+
+# A description that starts with "Required" or "Optional", alone or in brackets: "(Required) ID".
+_REQUIREMENT = re.compile(r"^\s*[(\[]?\s*(required|optional)\b", re.IGNORECASE)
 
 
 def parse_collection(document: JsonObject) -> ParsedCollection:
@@ -60,7 +63,7 @@ def _flatten(root_items: list[JsonObject]) -> list[ParsedItem]:
     stack = _pending_children(root_items, parent=None, path=[])
     while stack:
         node, parent, position, path = stack.pop()
-        item = _parse_item(node, parent, position, path)
+        item = parse_item(node, parent=parent, position=position, source_path=format_location(path))
         items.append(item)
         if item.kind is ItemKind.FOLDER:
             stack.extend(_pending_children(node["item"], parent=len(items) - 1, path=path))
@@ -77,9 +80,10 @@ def _pending_children(
     ]
 
 
-def _parse_item(
-    node: JsonObject, parent: int | None, position: int, path: list[str | int]
+def parse_item(
+    node: JsonObject, *, parent: int | None = None, position: int = 0, source_path: str = ""
 ) -> ParsedItem:
+    """Read one folder or request. A folder's child items, if present, are not read."""
     # Schema validation guarantees each item is either a request or a folder, never both.
     is_request = "request" in node
     request = node.get("request")
@@ -90,7 +94,7 @@ def _parse_item(
         position=position,
         name=_optional_str(node.get("name")) or "",
         postman_id=_optional_str(node.get("id")),
-        source_path=format_location(path),
+        source_path=source_path,
         # A request's description and auth live in its request object.
         description=description_text(request_object.get("description"))
         or description_text(node.get("description")),
@@ -241,6 +245,7 @@ def _body_field(field: JsonObject) -> BodyField:
         content_type=_optional_str(field.get("contentType")),
         disabled=field.get("disabled") is True,
         description=description_text(field.get("description")),
+        required=_requirement(field.get("description")),
     )
 
 
@@ -267,16 +272,22 @@ def parse_auth(auth: Any) -> Auth | None:
     return Auth(type=auth_type, parameters=parameters)
 
 
-def resolve_auth(levels: Iterable[tuple[AuthLevel, Auth | None]]) -> ResolvedAuth:
+def resolve_auth(levels: Iterable[tuple[Scope, Auth | None]]) -> ResolvedAuth:
     """Find the auth a request uses: its own, else the nearest folder's, else the collection's.
 
     `levels` runs from the request up to the collection. Postman inherits only when a level
     sets nothing, so an explicit "noauth" stops the search.
     """
-    for level, auth in levels:
+    for scope, auth in levels:
         if auth is not None:
-            return ResolvedAuth(auth=auth, level=level)
-    return ResolvedAuth(auth=None, level=None)
+            return ResolvedAuth(auth=auth, scope=scope)
+    return ResolvedAuth(auth=None, scope=None)
+
+
+def _requirement(description: Any) -> bool | None:
+    """True or False only when the description says "Required" or "Optional" up front."""
+    match = _REQUIREMENT.match(description_text(description) or "")
+    return None if match is None else match.group(1).lower() == "required"
 
 
 def description_text(description: Any) -> str | None:
@@ -296,6 +307,7 @@ def _variables(variables: Any) -> list[Variable]:
             type=_optional_str(variable.get("type")),
             disabled=variable.get("disabled") is True,
             description=description_text(variable.get("description")),
+            required=_requirement(variable.get("description")),
         )
         for variable in variables
         if isinstance(variable, dict)
@@ -343,6 +355,7 @@ def _key_value(entry: JsonObject) -> KeyValue:
         value=_optional_str(entry.get("value")),
         disabled=entry.get("disabled") is True,
         description=description_text(entry.get("description")),
+        required=_requirement(entry.get("description")),
     )
 
 

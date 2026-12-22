@@ -9,7 +9,7 @@ from app.schemas.collection import (
     CollectionItemSummary,
     CollectionSummary,
     PastedCollectionRequest,
-    RequestOverview,
+    RequestDetail,
 )
 from app.services import collection_import_service, collection_service
 
@@ -83,16 +83,13 @@ async def list_collection_items(
 @router.get("/{collection_id}/requests/{request_id}")
 async def get_request(
     collection_id: uuid.UUID, request_id: uuid.UUID, session: DbSession, user: CurrentUser
-) -> RequestOverview:
-    item, folders = await collection_service.get_request(session, user, collection_id, request_id)
-    return RequestOverview(
-        id=item.id,
-        collection_id=item.collection_id,
-        name=item.name,
-        method=item.method or "",  # never empty: the database requires a method on requests
-        url=item.url,
-        path=item.path,
-        description=item.description,
-        postman_id=item.postman_id,
-        folders=folders,
+) -> RequestDetail:
+    """One request: its fields, and the auth, scripts and variables it inherits."""
+    found = await collection_service.get_request(session, user, collection_id, request_id)
+    return RequestDetail(
+        **found.view.model_dump(),
+        id=found.item.id,
+        collection_id=found.item.collection_id,
+        postman_id=found.item.postman_id,
+        folders=[folder.name for folder in found.folders],
     )

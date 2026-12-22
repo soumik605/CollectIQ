@@ -8,13 +8,14 @@ import pytest
 
 from app.postman.models import (
     Auth,
-    AuthLevel,
     AuthParameter,
     ItemKind,
     KeyValue,
     ParsedCollection,
     ParsedItem,
     ResolvedAuth,
+    Scope,
+    ScopeLevel,
     Variable,
 )
 from app.postman.parser import (
@@ -147,7 +148,7 @@ def test_request_method_url_and_query(shop: ParsedCollection) -> None:
     assert url.host == "{{baseUrl}}"
     assert url.path == "/v2/orders"
     assert url.query == [
-        KeyValue(key="status", value="open"),
+        KeyValue(key="status", value="open", description="(Required) Order status", required=True),
         KeyValue(key="limit", value=None, disabled=True, description="Page size"),
     ]
 
@@ -278,37 +279,38 @@ def test_each_level_keeps_only_its_own_auth(shop: ParsedCollection) -> None:
     assert item_named(shop, "Import products").auth is None
 
 
-def auth_chain(collection: ParsedCollection, name: str) -> list[tuple[AuthLevel, Auth | None]]:
+def auth_chain(collection: ParsedCollection, name: str) -> list[tuple[Scope, Auth | None]]:
     item = item_named(collection, name)
-    chain = [(AuthLevel.REQUEST, item.auth)]
+    chain = [(Scope(level=ScopeLevel.REQUEST, name=item.name), item.auth)]
     while item.parent is not None:
         item = collection.items[item.parent]
-        chain.append((AuthLevel.FOLDER, item.auth))
-    chain.append((AuthLevel.COLLECTION, collection.auth))
+        chain.append((Scope(level=ScopeLevel.FOLDER, name=item.name), item.auth))
+    chain.append((Scope(level=ScopeLevel.COLLECTION, name=collection.name), collection.auth))
     return chain
 
 
 @pytest.mark.parametrize(
-    ("request_name", "expected_type", "expected_level"),
+    ("request_name", "expected_type", "expected_source"),
     [
-        ("Restore order", "bearer", AuthLevel.COLLECTION),  # two folders, neither sets auth
-        ("Import products", "basic", AuthLevel.FOLDER),
-        ("Public catalogue", "noauth", AuthLevel.REQUEST),  # noauth stops inheritance
+        ("Restore order", "bearer", "Shop API"),  # two folders, neither sets auth
+        ("Import products", "basic", "Admin"),
+        ("Public catalogue", "noauth", "Public catalogue"),  # noauth stops inheritance
     ],
 )
 def test_requests_resolve_the_nearest_auth(
-    shop: ParsedCollection, request_name: str, expected_type: str, expected_level: AuthLevel
+    shop: ParsedCollection, request_name: str, expected_type: str, expected_source: str
 ) -> None:
     resolved = resolve_auth(auth_chain(shop, request_name))
 
     assert resolved.auth is not None
-    assert (resolved.auth.type, resolved.level) == (expected_type, expected_level)
+    assert resolved.scope is not None
+    assert (resolved.auth.type, resolved.scope.name) == (expected_type, expected_source)
 
 
 def test_no_auth_anywhere_resolves_to_none() -> None:
-    assert resolve_auth([(AuthLevel.REQUEST, None), (AuthLevel.COLLECTION, None)]) == (
-        ResolvedAuth(auth=None, level=None)
-    )
+    chain = [(Scope(level=ScopeLevel.REQUEST, name="r"), None)]
+
+    assert resolve_auth(chain) == ResolvedAuth(auth=None, scope=None)
 
 
 def test_older_object_style_auth_attributes_are_read() -> None:
@@ -321,6 +323,43 @@ def test_older_object_style_auth_attributes_are_read() -> None:
     assert parse_collection(document).auth == Auth(
         type="bearer", parameters=[AuthParameter(key="token", value="abc")]
     )
+
+
+# Required and optional
+
+
+@pytest.mark.parametrize(
+    ("description", "required"),
+    [
+        ("(Required) Customer ID", True),
+        ("[optional] filter", False),
+        ("Required", True),
+        ("Optional", False),
+        ("  (REQUIRED)", True),
+        ("Returns one customer with optional relations", None),  # not at the start
+        ("Requirements differ by region", None),  # not the whole word
+        ("Page size", None),
+        (None, None),
+    ],
+)
+def test_required_is_only_set_when_the_description_says_so(
+    description: str | None, required: bool | None
+) -> None:
+    [param] = parse_headers([{"key": "X-Id", "value": "1", "description": description}])
+
+    assert param.required is required
+
+
+def test_requirement_markers_apply_to_variables_and_body_fields() -> None:
+    url = parse_url({"raw": "x", "variable": [{"key": "id", "description": "(Required)"}]})
+    body = parse_body(
+        {"mode": "formdata", "formdata": [{"key": "a", "value": "", "description": "Optional"}]}
+    )
+
+    assert url is not None
+    assert url.variables[0].required is True
+    assert body is not None
+    assert body.fields[0].required is False
 
 
 # Rebuilding

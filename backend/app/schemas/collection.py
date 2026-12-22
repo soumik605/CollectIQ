@@ -4,7 +4,7 @@ from datetime import datetime
 from pydantic import BaseModel
 
 from app.models.collection import Collection, ImportSource
-from app.postman.models import ItemKind
+from app.postman.models import ItemKind, RequestView
 from app.services.collection_import_service import ImportedCollection
 
 
@@ -63,13 +63,10 @@ class CollectionItemSummary(BaseModel):
     path: str | None
 
 
-class RequestOverview(BaseModel):
+class RequestDetail(RequestView):
+    """A request with everything it inherits. All values come from the stored collection."""
+
     id: uuid.UUID
     collection_id: uuid.UUID
-    name: str
-    method: str
-    url: str | None
-    path: str | None
-    description: str | None
     postman_id: str | None
     folders: list[str]  # names of the folders it is in, outermost first

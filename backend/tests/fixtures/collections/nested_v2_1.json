@@ -24,6 +24,13 @@
       "name": "Orders",
       "id": "folder-orders",
       "description": "Order management",
+      "variable": [{ "key": "baseUrl", "value": "https://orders.shop.test" }],
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": { "type": "text/javascript", "exec": ["pm.request.headers.add('X-Area: orders');"] }
+        }
+      ],
       "item": [
         {
           "name": "List orders",
@@ -36,7 +43,7 @@
               "host": ["{{baseUrl}}"],
               "path": ["v2", "orders"],
               "query": [
-                { "key": "status", "value": "open" },
+                { "key": "status", "value": "open", "description": "(Required) Order status" },
                 { "key": "limit", "value": null, "disabled": true, "description": "Page size" }
               ]
             }

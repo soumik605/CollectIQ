@@ -4,7 +4,7 @@ from dataclasses import dataclass, fields
 
 from sqlalchemy import RowMapping, ScalarSelect, func, literal, select
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import aliased
+from sqlalchemy.orm import aliased, undefer
 
 from app.models.collection import Collection
 from app.models.collection_item import CollectionItem
@@ -118,25 +118,28 @@ class CollectionRepository:
 
     async def get_item(self, collection_id: uuid.UUID, item_id: uuid.UUID) -> CollectionItem | None:
         return await self._session.scalar(
-            select(CollectionItem).where(
-                CollectionItem.id == item_id, CollectionItem.collection_id == collection_id
-            )
+            select(CollectionItem)
+            .where(CollectionItem.id == item_id, CollectionItem.collection_id == collection_id)
+            .options(undefer(CollectionItem.raw))
         )
 
-    async def folder_names_above(self, item: CollectionItem) -> list[str]:
-        """Names of the folders containing the item, outermost first."""
+    async def folders_above(self, item: CollectionItem) -> list[CollectionItem]:
+        """The folders containing the item, outermost first, with their raw JSON."""
         ancestors = (
-            select(CollectionItem.parent_id, CollectionItem.name, literal(0).label("depth"))
+            select(CollectionItem.id, CollectionItem.parent_id, literal(0).label("depth"))
             .where(CollectionItem.id == item.parent_id)
             .cte("ancestors", recursive=True)
         )
         parent = aliased(CollectionItem)
         ancestors = ancestors.union_all(
-            select(parent.parent_id, parent.name, ancestors.c.depth + 1).where(
+            select(parent.id, parent.parent_id, ancestors.c.depth + 1).where(
                 parent.id == ancestors.c.parent_id
             )
         )
-        names = await self._session.scalars(
-            select(ancestors.c.name).order_by(ancestors.c.depth.desc())
+        folders = await self._session.scalars(
+            select(CollectionItem)
+            .join(ancestors, CollectionItem.id == ancestors.c.id)
+            .options(undefer(CollectionItem.raw))
+            .order_by(ancestors.c.depth.desc())
         )
-        return list(names)
+        return list(folders)

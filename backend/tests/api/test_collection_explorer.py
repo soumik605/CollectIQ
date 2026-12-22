@@ -111,8 +111,26 @@ def test_a_request_loads_its_own_stored_details(client: TestClient) -> None:
     body = response.json()
     assert body["id"] == restore["id"]
     assert (body["method"], body["name"]) == ("POST", "Restore order")
-    assert body["url"] == "{{baseUrl}}/v2/orders/:orderId/restore"
+    assert body["url"]["raw"] == "{{baseUrl}}/v2/orders/:orderId/restore"
     assert body["folders"] == ["Orders", "Archive"]
+    assert body["auth"]["auth"]["type"] == "bearer"
+    assert body["auth"]["scope"] == {"level": "collection", "name": "Shop API"}
+    assert [script["scope"]["name"] for script in body["scripts"]] == ["Shop API", "Orders"]
+    overridden = [v["scope"]["name"] for v in body["variables"] if v["overridden"]]
+    assert overridden == ["Shop API"]
+
+
+def test_required_is_reported_only_when_the_collection_says_so(client: TestClient) -> None:
+    imported = import_fixture(client, "nested_v2_1")
+    items = client.get(f"{BASE_URL}/{imported['id']}/items").json()
+    list_orders = next(item for item in items if item["name"] == "List orders")
+
+    body = client.get(f"{BASE_URL}/{imported['id']}/requests/{list_orders['id']}").json()
+
+    assert [(q["key"], q["required"]) for q in body["url"]["query"]] == [
+        ("status", True),
+        ("limit", None),
+    ]
 
 
 def test_a_top_level_request_is_in_no_folder(client: TestClient) -> None:

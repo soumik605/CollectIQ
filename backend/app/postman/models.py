@@ -15,8 +15,8 @@ class ItemKind(StrEnum):
     REQUEST = "request"
 
 
-class AuthLevel(StrEnum):
-    """Where an auth setting is defined."""
+class ScopeLevel(StrEnum):
+    """Where a setting such as auth, a script or a variable is defined."""
 
     REQUEST = "request"
     FOLDER = "folder"
@@ -27,6 +27,11 @@ class Model(BaseModel):
     model_config = ConfigDict(frozen=True)
 
 
+class Scope(Model):
+    level: ScopeLevel
+    name: str  # the collection, folder or request's name
+
+
 class KeyValue(Model):
     """A header or query parameter. Postman allows a null key or value in query parameters."""
 
@@ -34,6 +39,8 @@ class KeyValue(Model):
     value: str | None
     disabled: bool = False
     description: str | None = None
+    # Only set when the description says so, e.g. "(Required) ..." or "Optional": never guessed.
+    required: bool | None = None
 
 
 class Variable(Model):
@@ -44,6 +51,7 @@ class Variable(Model):
     type: str | None = None
     disabled: bool = False
     description: str | None = None
+    required: bool | None = None  # as for KeyValue
 
 
 class AuthParameter(Model):
@@ -60,13 +68,10 @@ class Auth(Model):
 
 
 class ResolvedAuth(Model):
-    """The auth a request actually uses, and the level it comes from.
-
-    Both are None when no level sets auth.
-    """
+    """The auth a request actually uses, and where it is set. Both are None when nothing sets it."""
 
     auth: Auth | None
-    level: AuthLevel | None
+    scope: Scope | None
 
 
 class Script(Model):
@@ -85,6 +90,7 @@ class BodyField(Model):
     content_type: str | None = None
     disabled: bool = False
     description: str | None = None
+    required: bool | None = None  # as for KeyValue
 
 
 class Body(Model):
@@ -157,3 +163,30 @@ class ParsedCollection(Model):
     @property
     def folder_count(self) -> int:
         return sum(item.kind is ItemKind.FOLDER for item in self.items)
+
+
+class ScopedScript(Script):
+    scope: Scope
+
+
+class ScopedVariable(Variable):
+    scope: Scope
+    # A nearer folder or the request defines the same key, so this value is not the one used.
+    overridden: bool = False
+
+
+class RequestView(Model):
+    """Everything about one request, with what it inherits from its folders and collection."""
+
+    name: str
+    description: str | None
+    method: str
+    url: Url | None
+    headers: list[KeyValue] = []
+    body: Body | None = None
+    auth: ResolvedAuth
+    # In the order Postman runs them: collection, then outer to inner folders, then the request.
+    scripts: list[ScopedScript] = []
+    examples: list[Example] = []
+    # Variables defined in the collection, its folders and the request, outermost first.
+    variables: list[ScopedVariable] = []

@@ -2,6 +2,7 @@
 
 import uuid
 from collections.abc import Sequence
+from dataclasses import dataclass
 
 from sqlalchemy import RowMapping
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -9,8 +10,16 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.errors import NotFoundError
 from app.models.collection_item import CollectionItem
 from app.models.user import User
-from app.postman.models import ItemKind
+from app.postman.models import ItemKind, RequestView
+from app.postman.request_view import describe_request
 from app.repositories.collection_repository import CollectionRepository, CollectionWithCounts
+
+
+@dataclass(frozen=True)
+class RequestDetail:
+    item: CollectionItem
+    folders: list[CollectionItem]  # outermost first
+    view: RequestView
 
 
 async def list_collections(session: AsyncSession, owner: User) -> list[CollectionWithCounts]:
@@ -35,11 +44,13 @@ async def list_items(
 
 async def get_request(
     session: AsyncSession, owner: User, collection_id: uuid.UUID, request_id: uuid.UUID
-) -> tuple[CollectionItem, list[str]]:
-    """The request and the names of the folders it is in, outermost first."""
-    await get_collection(session, owner, collection_id)
+) -> RequestDetail:
+    """The request, read from its stored JSON along with what it inherits from above."""
+    found = await get_collection(session, owner, collection_id)
     repository = CollectionRepository(session)
     item = await repository.get_item(collection_id, request_id)
     if item is None or item.kind != ItemKind.REQUEST:
         raise NotFoundError("This request does not exist in the collection.")
-    return item, await repository.folder_names_above(item)
+    folders = await repository.folders_above(item)
+    view = describe_request(found.collection.raw, [folder.raw for folder in folders], item.raw)
+    return RequestDetail(item=item, folders=folders, view=view)
